@@ -1,6 +1,6 @@
 services:
   screego:
-    image: gamecast-sfu:partylan-web-voice-v1-20261106
+    image: gamecast-sfu:partylan-web-voice-v2-20261106
     container_name: screego
     restart: unless-stopped
     network_mode: "host"

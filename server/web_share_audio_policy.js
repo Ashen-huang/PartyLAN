@@ -5,16 +5,24 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var POLICY_VERSION = 'web-share-audio-isolation-v2';
+  var POLICY_VERSION = 'web-share-audio-channels-v3';
 
   function normalizeMode(mode) {
-    if (mode === 'app' || mode === 'system') return mode;
+    if (mode && typeof mode === 'object') {
+      if (mode.windowAudioEnabled && mode.systemAudioEnabled) return 'both';
+      if (mode.windowAudioEnabled) return 'app';
+      if (mode.systemAudioEnabled) return 'system';
+    }
+    if (mode === 'app' || mode === 'system' || mode === 'both') return mode;
     return 'off';
   }
 
   function buildCapturePreferences(mode) {
     mode = normalizeMode(mode);
     if (mode === 'off') return {requestAudio: false};
+    if (mode === 'both') {
+      return {requestAudio: true, systemAudio: 'include', windowAudio: 'window', selfBrowserSurface: 'exclude', surfaceSwitching: 'include'};
+    }
     if (mode === 'system') {
       return {
         requestAudio: true,
@@ -59,10 +67,10 @@
       ? stream.getAudioTracks().slice()
       : [];
     var allowedSurface =
-      (mode === 'app' && (surface === 'browser' || surface === 'window')) ||
-      (mode === 'system' && surface === 'monitor');
+      ((mode === 'app' || mode === 'both') && (surface === 'browser' || surface === 'window')) ||
+      ((mode === 'system' || mode === 'both') && surface === 'monitor');
     var effectiveMode = allowedSurface && audioTracks.length > 0
-      ? mode
+      ? (surface === 'monitor' ? 'system' : 'app')
       : 'off';
     var shouldNotify = mode !== 'off' && effectiveMode === 'off';
     var noticeReason = shouldNotify
@@ -91,18 +99,7 @@
     };
   }
 
-  // Stop the original tracks too: existing screen RTP senders may still own them.
-  function enforceVoiceIsolation(stream, active) {
-    if (!active || !stream) return stream;
-    stream.getAudioTracks().slice().forEach(function (track) {
-      track.stop();
-      if (typeof stream.removeTrack === 'function') stream.removeTrack(track);
-    });
-    return stream;
-  }
-
   return {
-    enforceVoiceIsolation: enforceVoiceIsolation,
     POLICY_VERSION: POLICY_VERSION,
     buildCapturePreferences: buildCapturePreferences,
     sanitizeCapturedStream: sanitizeCapturedStream

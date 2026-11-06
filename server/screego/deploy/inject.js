@@ -17,7 +17,6 @@
   var PEER_DISCONNECTED_GRACE_MS = 12000;
   var PEER_ORPHAN_GRACE_MS = 12000;
   var PRESENCE_RECOVERY_MAX_FAILURES = 3;
-  var voiceActive = false;
   var NativeWebSocket = window.WebSocket;
   var NativeRTCPeerConnection = window.RTCPeerConnection;
   if (!window.__PARTYLAN_NATIVE_RTC_PEER_CONNECTION__ && NativeRTCPeerConnection) {
@@ -567,6 +566,7 @@
     if (!roomId || webPresenceRoom !== roomId) return Promise.resolve(null);
     return controlRequest(PRESENCE_URL + '?room=' + encodeURIComponent(roomId)).then(function (data) {
       webPresenceMembers = mergeWebPresence(data.participants);
+      window.dispatchEvent(new CustomEvent('partylan:presence-updated'));
       if (data.room) rememberRoomState(data.room);
       reconcileOrphanedPeerConnections();
       if (activeDisplayStream && Array.isArray(data.participants) && !hasWebPresenceParticipant(getWebParticipantId())) {
@@ -705,16 +705,10 @@
       names[getWebParticipantId()] = webDisplayName() + '（你）';
       return names;
     },
-    setActive: function (active) {
-      voiceActive = !!active;
-      if (voiceActive && activeDisplayStream && activeDisplayStream.getAudioTracks().length) {
-        GameCastWebShareAudioPolicy.enforceVoiceIsolation(activeDisplayStream, true);
-        activeCaptureAudioMode = 'off';
-        if (webShareLease) heartbeatWebShare();
-        window.dispatchEvent(new CustomEvent('partylan:share-notice', {
-          detail: {message: '已加入语音，共享音频已关闭，避免回声；画面继续共享。'}
-        }));
-      }
+    participants: function () {
+      return webPresenceMembers.map(function (member) {
+        return {participantId: member.participantId, name: member.name};
+      });
     }
   };
 
@@ -2848,10 +2842,6 @@
     var requestedAudioOptions = settings && settings.captureAudioOptions
       ? settings.captureAudioOptions
       : (settings && settings.audio ? settings.audio : extCfg().audio);
-    if (voiceActive) {
-      GameCastWebShareAudioPolicy.enforceVoiceIsolation(stream, true);
-      requestedAudioOptions = 'off';
-    }
     var audioResult = GameCastWebShareAudioPolicy.sanitizeCapturedStream(stream, requestedAudioOptions);
     stream = audioResult.stream;
     activeCaptureAudioMode = audioResult.effectiveMode;

@@ -24,9 +24,12 @@ let renewals = 0;
 try {
     await writeFile(entry, `import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {VoicePanel} from './src/voice/VoicePanel';
+import {useRoomVoice, VoiceSettings, VoiceMemberControls} from './src/voice/RoomVoice';
 const id = new URL(location.href).searchParams.get('id');
 window.pcs = []; window.captures = []; window.active = false;
+window.testAudio = [];
+const NativeAudio = window.Audio;
+window.Audio = class extends NativeAudio {constructor(...args) {super(...args); window.testAudio.push(this);}};
 const nativeCapture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
 navigator.mediaDevices.getUserMedia = async (options) => {
     if (window.denyMicrophone) throw new DOMException('denied', 'NotAllowedError');
@@ -35,10 +38,17 @@ navigator.mediaDevices.getUserMedia = async (options) => {
 window.__PARTYLAN_VOICE_ADAPTER__ = {
     PeerConnection: class extends RTCPeerConnection {constructor(config) {super(config); window.pcs.push(this);}},
     WebSocket, names: () => ({alice:'Alice', bob:'Bob', carol:'Carol'}),
-    setActive: active => {window.active = active;},
+    participants: () => [],
     credential: async () => ({...(await (await fetch('/token?id='+id)).json()), participantId: id})
 };
-createRoot(document.getElementById('root')).render(<VoicePanel room="browser-test"/>);`);
+const Harness = () => {
+ const voice = useRoomVoice('browser-test');
+ return <><VoiceSettings voice={voice}/>
+ <button onClick={()=>void voice.session.current?.enableMicrophone()}>{voice.state.muted?'开启麦克风':'关闭麦克风'}</button>
+ <button onClick={()=>voice.session.current?.leave()}>退出语音</button>
+ {voice.state.members.map(member=><div key={member.participantId}><span>{window.__PARTYLAN_VOICE_ADAPTER__.names()[member.participantId]} · {voice.state.speaking.includes(member.participantId)?'正在说话':'在线'}</span><VoiceMemberControls participantId={member.participantId} name={member.participantId} state={voice.state} session={voice.session}/></div>)}</>;
+};
+createRoot(document.getElementById('root')).render(<Harness/>);`);
     const result = await build({root: ui, configFile: false, logLevel:'error', define:{'process.env.NODE_ENV':'"production"'}, build:{write:false, minify:false, lib:{entry, formats:['es'], fileName:'harness'}, rolldownOptions:{output:{codeSplitting:false}}}});
     const javascript = (Array.isArray(result) ? result[0] : result).output.find(file => file.type==='chunk').code;
     web = http.createServer((req, res) => {
@@ -92,9 +102,9 @@ createRoot(document.getElementById('root')).render(<VoicePanel room="browser-tes
         const stats=await pc.getStats();return [...stats.values()].some(report=>report.type==='inbound-rtp'&&report.kind==='audio'&&report.packetsReceived>5);
     },null,15000);
     await a.goto(origin+'/?id=alice'); await b.goto(origin+'/?id=bob');
-    await a.getByRole('button',{name:'加入语音',exact:true}).click(); await connected(a);
+    await connected(a);
     assert.equal(await a.evaluate(()=>window.captures.length),0,'joining requested microphone');
-    await b.getByRole('button',{name:'加入语音',exact:true}).click(); await connected(b);
+    await connected(b);
     await a.getByRole('button',{name:'开启麦克风',exact:true}).click();
     await a.getByRole('button',{name:'关闭麦克风',exact:true}).waitFor(); await received(b);
     await b.getByRole('button',{name:'开启麦克风',exact:true}).click();
@@ -102,8 +112,13 @@ createRoot(document.getElementById('root')).render(<VoicePanel room="browser-tes
     await a.getByText('Bob · 正在说话',{exact:true}).waitFor({timeout:10000});
     await b.getByText('Alice · 正在说话',{exact:true}).waitFor({timeout:10000});
     console.log('PASS listen-only -> microphone, bidirectional real browser RTP and renegotiation');
-    await b.getByRole('button',{name:'停止收听',exact:true}).click();
-    await b.getByRole('button',{name:'恢复收听',exact:true}).waitFor();
+    await b.getByRole('button',{name:'停止语音收听',exact:true}).click();
+    await b.getByRole('button',{name:'恢复语音收听',exact:true}).waitFor();
+    await b.getByRole('button',{name:'恢复语音收听',exact:true}).click();
+    const personal = b.getByRole('slider',{name:'alice的语音音量',exact:true});
+    await personal.focus(); await personal.press('Home');
+    for (let i=0;i<35;i++) await personal.press('ArrowRight');
+    await pollBrowser(b,()=>window.testAudio.some(audio=>audio.srcObject && audio.volume===.35));
     await a.getByRole('button',{name:'关闭麦克风',exact:true}).click();
     assert.equal(await a.evaluate(()=>window.captures.every(stream=>stream.getTracks().every(track=>track.readyState==='ended'))),true,'mute leaked microphone');
     const packets=await b.evaluate(async()=>[...(await window.pcs.at(-1).getStats()).values()].find(r=>r.type==='inbound-rtp'&&r.kind==='audio').packetsReceived);
@@ -119,15 +134,15 @@ createRoot(document.getElementById('root')).render(<VoicePanel room="browser-tes
     const c=await context.newPage();
     await c.goto(origin+'/?id=carol');
     await a.getByRole('button',{name:'开启麦克风',exact:true}).click();
-    await c.getByRole('button',{name:'加入语音',exact:true}).click(); await connected(c); await received(c);
+    await connected(c); await received(c);
     await c.getByText('Alice · 正在说话',{exact:true}).waitFor({timeout:10000});
     await c.getByRole('button',{name:'退出语音',exact:true}).click();await c.close();
     await a.getByRole('button',{name:'关闭麦克风',exact:true}).click();
     console.log('PASS mute releases capture, deafen control, permission denial preserves listening');
     await a.evaluate(()=>window.dispatchEvent(new CustomEvent('partylan:voice-leave')));
-    await a.getByRole('button',{name:'加入语音',exact:true}).waitFor();
-    assert.equal(await a.evaluate(()=>window.pcs.every(pc=>pc.connectionState==='closed')&&!window.active),true,'leave leaked connection');
-    await a.getByRole('button',{name:'加入语音',exact:true}).click(); await connected(a);
+    await a.getByRole('button',{name:'重新连接语音',exact:true}).waitFor();
+    assert.equal(await a.evaluate(()=>window.pcs.every(pc=>pc.connectionState==='closed')),true,'leave leaked connection');
+    await a.getByRole('button',{name:'重新连接语音',exact:true}).click(); await connected(a);
     await a.evaluate(()=>window.pcs.at(-1).close());
     // A server restart forces the websocket reconnect path too.
     service.kill();await new Promise(resolve=>service.once('exit',resolve));
@@ -142,6 +157,11 @@ createRoot(document.getElementById('root')).render(<VoicePanel room="browser-tes
     assert.ok(renewals>=before+2,'server-driven renewal missing');
     await connected(a); await connected(b);
     console.log('PASS service restart reconnects muted; auth reminders renew both browsers');
+    await a.getByRole('button',{name:'开启麦克风',exact:true}).click();
+    await a.getByRole('button',{name:'关闭麦克风',exact:true}).waitFor();
+    await pollBrowser(b,()=>window.testAudio.some(audio=>audio.srcObject && audio.volume===.35));
+    await a.getByRole('button',{name:'关闭麦克风',exact:true}).click();
+    console.log('PASS personal volume survives rejoin, receiver reuse and service restart');
     if (process.env.VOICE_SCREENSHOT) await a.screenshot({path:process.env.VOICE_SCREENSHOT});
     for(const page of [a,b])await page.getByRole('button',{name:'退出语音',exact:true}).click();
     await a.waitForFunction(()=>window.pcs.every(pc=>pc.connectionState==='closed'));

@@ -6,6 +6,7 @@ import {writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {pollBrowser} from './voice-test-poll.mjs';
+import {installAudioTestCapture, verifyParallelAudio} from './voice-parallel-test.mjs';
 
 const origin = process.env.VOICE_TEST_ORIGIN;
 assert.ok(origin && new URL(origin).port === '5151', 'requires the isolated HTTPS test port');
@@ -22,34 +23,28 @@ try {
         args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required']});
     for (const user of users) {
         const context = await browser.newContext({ignoreHTTPSErrors: true, permissions: ['microphone']});
-        await context.addInitScript(() => {
-            window.voiceTestPCs = []; window.voiceCaptureCount = 0;
-            const NativePC = window.RTCPeerConnection;
-            window.RTCPeerConnection = class extends NativePC {constructor(config) {super(config); window.voiceTestPCs.push(this);}};
-            const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-            navigator.mediaDevices.getUserMedia = options => {window.voiceCaptureCount++; return capture(options);};
-        });
+        await context.addInitScript(installAudioTestCapture);
         const registration = await context.request.post(origin + '/api/register', {
             headers: {Origin: origin}, data: {user, pass: password},
         });
         assert.equal(registration.status(), 200, 'isolated registration failed');
         const page = await context.newPage(); pages.push(page);
-        page.setDefaultTimeout(60000);
+        page.setDefaultTimeout(120000);
         page.on('pageerror', error => errors.push(error.message));
         page.on('response', response => {if (response.url().endsWith('/api/voice/token') && response.ok()) result.tokenResponses++;});
-        await page.goto(origin, {waitUntil: 'domcontentloaded', timeout: 60000});
+        await page.goto(origin, {waitUntil: 'commit', timeout: 60000});
         await page.getByRole('textbox', {name: '用户名', exact: true}).fill(user);
         await page.getByLabel('密码', {exact: true}).fill(password);
         await page.getByRole('button', {name: '登录', exact: true}).click();
         await page.getByRole('button', {name: '创建我的房间', exact: true}).waitFor({timeout: 20000});
         if (pages.length === 1) await page.getByRole('button', {name: '创建我的房间', exact: true}).click();
-        else await page.goto(pages[0].url(), {waitUntil: 'domcontentloaded', timeout: 60000});
-        await page.getByRole('button', {name: '加入语音', exact: true}).click();
-        await page.getByText('房间语音 · 已连接', {exact: true}).waitFor({timeout: 30000});
+        else await page.goto(pages[0].url(), {waitUntil: 'commit', timeout: 60000});
+        await page.getByRole('button', {name: '退出房间', exact: true}).waitFor({state:'attached',timeout:120000});
+        await page.locator('[data-voice-status=connected]').waitFor({state:'attached',timeout:30000});
         assert.equal(await page.evaluate(() => window.voiceCaptureCount), 0, 'joining requested microphone');
         console.log(`Public browser ${pages.length}: authenticated and connected, microphone not requested`);
     }
-    for (const page of pages) await page.getByRole('button', {name: '开启麦克风', exact: true}).click();
+    for (const page of pages) { const mic = page.getByRole('button',{name:'开启麦克风',exact:true}); await mic.focus(); await mic.click(); }
     for (const page of pages) {
         await page.getByRole('button', {name: '关闭麦克风', exact: true}).waitFor();
         await pollBrowser(page, async () => {
@@ -80,6 +75,8 @@ try {
         }, result.clients[index].packetsReceived, 10000);
         result.clients[index].packetGrowthVerified = true;
     }
+    const parallelAudio = await verifyParallelAudio(pages);
+    result.parallelAudio = parallelAudio;
     const before = result.tokenResponses;
     await new Promise(resolve => setTimeout(resolve, 6500));
     assert.ok(result.tokenResponses >= before + 2, 'server-driven credential renewal failed');

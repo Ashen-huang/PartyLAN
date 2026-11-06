@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import {pollBrowser} from './voice-test-poll.mjs';
+import {installAudioTestCapture, verifyParallelAudio} from './voice-parallel-test.mjs';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
@@ -104,11 +105,7 @@ try {
     const pages = [];
     for (const user of ['alice','bob']) {
         const context = await browser.newContext({permissions:['microphone']});
-        await context.addInitScript(() => {
-            window.voiceTestPCs = [];
-            const NativePC = window.RTCPeerConnection;
-            window.RTCPeerConnection = class extends NativePC {constructor(config) {super(config);window.voiceTestPCs.push(this);}};
-        });
+        await context.addInitScript(installAudioTestCapture);
         const page = await context.newPage(); pages.push(page);
         page.on('pageerror', error=>errors.push(error.message));
         page.on('response', async response=>{
@@ -121,10 +118,10 @@ try {
         await page.getByRole('button',{name:'创建我的房间',exact:true}).waitFor();
         if (user === 'alice') await page.getByRole('button',{name:'创建我的房间',exact:true}).click();
         else await page.goto(pages[0].url());
-        await page.getByRole('button',{name:'加入语音',exact:true}).click();
-        await page.getByText('房间语音 · 已连接',{exact:true}).waitFor({timeout:20000});
+        await page.locator('[data-voice-status=connected]').waitFor({state:'attached',timeout:20000});
+        assert.equal(await page.evaluate(() => window.voiceCaptureCount), 0, 'joining requested microphone');
     }
-    for (const page of pages) await page.getByRole('button',{name:'开启麦克风',exact:true}).click();
+    for (const page of pages) { const mic = page.getByRole('button',{name:'开启麦克风',exact:true}); await mic.focus(); await mic.click(); }
     for (const page of pages) {
         await page.getByRole('button',{name:'关闭麦克风',exact:true}).waitFor();
         await pollBrowser(page,async()=>{
@@ -137,10 +134,12 @@ try {
     assert.ok(tokens.length >= 2);
     assert.deepEqual(tokens[0].iceServers, []);
     assert.equal(JSON.parse(Buffer.from(tokens[0].token.split('.')[0],'base64url')).clientType, 'web');
+    const parallelAudio = await verifyParallelAudio(pages);
+    console.log(JSON.stringify({parallelAudio}));
     const before = tokens.length;
     await new Promise(resolve=>setTimeout(resolve,6500));
     assert.ok(tokens.length >= before + 2, 'real adapter did not renew through Presence');
-    for (const page of pages) await page.getByText('房间语音 · 已连接',{exact:true}).waitFor();
+    for (const page of pages) await page.locator('[data-voice-status=connected]').waitFor({state:'attached'});
     if (process.env.VOICE_STACK_SCREENSHOT) await pages[0].screenshot({path:process.env.VOICE_STACK_SCREENSHOT});
     for (const page of pages) {
         const leave = page.getByRole('button',{name:'退出房间',exact:true});

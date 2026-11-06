@@ -1,0 +1,386 @@
+diff --git a/ui/src/Room.tsx b/ui/src/Room.tsx
+index 75b1d44..f5fcef0 100644
+--- a/ui/src/Room.tsx
++++ b/ui/src/Room.tsx
+@@ -17,6 +17,8 @@ import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
+ import PeopleIcon from '@mui/icons-material/People';
+ import VolumeMuteIcon from '@mui/icons-material/VolumeOff';
+ import VolumeIcon from '@mui/icons-material/VolumeUp';
++import MicIcon from '@mui/icons-material/Mic';
++import MicOffIcon from '@mui/icons-material/MicOff';
+ import SettingsIcon from '@mui/icons-material/Settings';
+ import CloseIcon from '@mui/icons-material/Close';
+ import LogoutIcon from '@mui/icons-material/Logout';
+@@ -30,7 +32,7 @@ import {useSnackbar} from 'notistack';
+ import {RoomUser} from './message';
+ import {useSettings, VideoDisplayMode} from './settings';
+ import {SettingDialog} from './SettingDialog';
+-import {VoicePanel} from './voice/VoicePanel';
++import {useRoomVoice, VoiceSettings, VoiceMemberControls} from './voice/RoomVoice';
+ 
+ const HostStream: unique symbol = Symbol('mystream');
+ 
+@@ -171,6 +173,7 @@ export const Room = ({
+     leave: () => void;
+ }) => {
+     const {classes} = useStyles();
++    const voice = useRoomVoice(state.id);
+     const [open, setOpen] = React.useState(false);
+     const {enqueueSnackbar} = useSnackbar();
+     const [settings, setSettings] = useSettings();
+@@ -334,7 +337,6 @@ export const Room = ({
+     return (
+         <div className={classes.videoContainer}>
+             <ConnectionDataPanel />
+-            <VoicePanel room={state.id} />
+             {controlVisible && (
+                 <Paper className={classes.title} elevation={10} {...setHoverState}>
+                     <Tooltip title="复制房间链接">
+@@ -402,8 +404,13 @@ export const Room = ({
+                                 <CloseIcon />
+                             </IconButton>
+                         </Box>
+-                        <Box id="partylan-presence-roster" className={classes.memberList} />
+-                        <Box data-partylan-legacy-roster className={classes.memberList}>
++                        <Box id="partylan-presence-roster" className={classes.memberList}>
++                            {voice.participants.map(member => <Box key={member.participantId} sx={{py: 0.75}}>
++                                <Typography sx={{fontWeight: 600, overflowWrap: 'anywhere'}}>{member.name}{member.participantId === voice.state.selfId ? '（你）' : ''}</Typography>
++                                <VoiceMemberControls participantId={member.participantId} name={member.name} state={voice.state} session={voice.session} />
++                            </Box>)}
++                        </Box>
++                        <Box data-partylan-legacy-roster className={classes.memberList} style={{display: voice.participants.length ? 'none' : undefined}}>
+                             {state.users.map((user) => (
+                                 <Typography
+                                     key={user.id}
+@@ -571,6 +578,18 @@ export const Room = ({
+                             )}
+                         </Box>
+                         <Box className={classes.shareFooter}>
++                            <Tooltip title={voice.state.error || (voice.state.status === 'connected' ? (voice.state.muted ? '开启麦克风' : '关闭麦克风') : '语音连接中，可在设置中查看')} placement="top" arrow>
++                                <span>
++                                    <IconButton aria-label={voice.state.muted ? '开启麦克风' : '关闭麦克风'}
++                                        aria-pressed={!voice.state.muted} data-voice-status={voice.state.status}
++                                        disabled={voice.state.status !== 'connected'}
++                                        onClick={() => void voice.session.current?.enableMicrophone()} size="large">
++                                        <Badge color="warning" variant="dot" invisible={!voice.state.error && !voice.state.playbackBlocked}>
++                                            {voice.state.muted ? <MicOffIcon fontSize="large" /> : <MicIcon fontSize="large" />}
++                                        </Badge>
++                                    </IconButton>
++                                </span>
++                            </Tooltip>
+                             <Tooltip title="设置" placement="top" arrow>
+                                 <IconButton
+                                     aria-label="设置"
+@@ -667,7 +686,7 @@ export const Room = ({
+                         </Typography>
+                     </Paper>
+                 )}
+-                <SettingDialog open={open} setOpen={setOpen} saveSettings={setSettings} />
++                <SettingDialog open={open} setOpen={setOpen} saveSettings={setSettings} voiceSettings={<VoiceSettings voice={voice} />} />
+             </div>
+         </div>
+     );
+@@ -713,7 +732,7 @@ const AudioControl = ({video}: {video: FullScreenHTMLVideoElement}) => {
+ 
+     return (
+         <Stack spacing={0.5} direction="row" sx={{alignItems: 'center', my: 1, height: 35, pr: 2}}>
+-            <IconButton size="large" onClick={() => (video.muted = !video.muted)}>
++            <IconButton aria-label={video.muted ? '开启共享声音' : '关闭共享声音'} size="large" onClick={() => (video.muted = !video.muted)}>
+                 {video.muted ? (
+                     <VolumeMuteIcon fontSize="large" />
+                 ) : (
+@@ -724,6 +743,7 @@ const AudioControl = ({video}: {video: FullScreenHTMLVideoElement}) => {
+                 min={0}
+                 max={1}
+                 step={0.01}
++                aria-label="共享声音音量"
+                 defaultValue={video.volume}
+                 onChange={(_, newVolume) => {
+                     video.muted = false;
+@@ -1082,7 +1102,7 @@ const useStyles = makeStyles()(() => ({
+         paddingTop: 10,
+         marginTop: 10,
+         borderTop: '1px solid rgba(41, 130, 157, .2)',
+-        '& .MuiIconButton-root:last-of-type': {
++        '& > .MuiIconButton-root:last-of-type': {
+             color: '#c85252',
+         },
+     },
+diff --git a/ui/src/SettingDialog.tsx b/ui/src/SettingDialog.tsx
+index f835814..1297093 100644
+--- a/ui/src/SettingDialog.tsx
++++ b/ui/src/SettingDialog.tsx
+@@ -20,6 +20,7 @@ import {
+ } from './settings';
+ 
+ export interface SettingDialogProps {
++    voiceSettings?: React.ReactNode;
+     open: boolean;
+     setOpen: (open: boolean) => void;
+     saveSettings: (s: Settings) => void;
+@@ -52,7 +53,7 @@ const codecLabel = ({mimeType, sdpFmtpLine}: PreferredCodec): string => {
+     return translated + (sdpFmtpLine ? ` (${sdpFmtpLine})` : '');
+ };
+ 
+-export const SettingDialog = ({open, setOpen, saveSettings}: SettingDialogProps) => {
++export const SettingDialog = ({open, setOpen, saveSettings, voiceSettings}: SettingDialogProps) => {
+     const [settingsInput, setSettingsInput] = React.useState(loadSettings);
+ 
+     const doSubmit = () => {
+@@ -105,6 +106,7 @@ export const SettingDialog = ({open, setOpen, saveSettings}: SettingDialogProps)
+                         />
+                     </Box>
+                 </form>
++                {voiceSettings}
+             </DialogContent>
+             <DialogActions>
+                 <Button onClick={() => setOpen(false)} color="primary">
+diff --git a/ui/src/voice/RoomVoice.tsx b/ui/src/voice/RoomVoice.tsx
+new file mode 100644
+index 0000000..989308e
+--- /dev/null
++++ b/ui/src/voice/RoomVoice.tsx
+@@ -0,0 +1,70 @@
++import React from 'react';
++import {Alert, Box, Button, Divider, Slider, Stack, Typography} from '@mui/material';
++import {initialVoiceState, VoiceParticipant, VoiceSession, VoiceState} from './VoiceSession';
++
++export const useRoomVoice = (room: string) => {
++    const [state, setState] = React.useState(initialVoiceState);
++    const [participants, setParticipants] = React.useState<VoiceParticipant[]>([]);
++    const session = React.useRef<VoiceSession | null>(null);
++    React.useEffect(() => {
++        const adapter = window.__PARTYLAN_VOICE_ADAPTER__;
++        if (!adapter) { setState({...initialVoiceState(), error: '语音组件未加载，请刷新页面'}); return; }
++        const voice = new VoiceSession(room, adapter, setState);
++        session.current = voice;
++        const refresh = () => setParticipants(adapter.participants());
++        const leave = () => voice.leave();
++        window.addEventListener('partylan:presence-updated', refresh);
++        window.addEventListener('partylan:voice-leave', leave);
++        window.addEventListener('pagehide', leave);
++        refresh();
++        // Listening never asks for microphone permission. Publishing is opt-in.
++        void voice.join();
++        return () => {
++            window.removeEventListener('partylan:presence-updated', refresh);
++            window.removeEventListener('partylan:voice-leave', leave);
++            window.removeEventListener('pagehide', leave);
++            voice.leave(); session.current = null;
++        };
++    }, [room]);
++    return {state, participants, session};
++};
++export type RoomVoice = ReturnType<typeof useRoomVoice>;
++const statusLabels = {idle: '未连接', connecting: '连接中', connected: '已连接', reconnecting: '重连中'};
++
++export const VoiceSettings = ({voice}: {voice: RoomVoice}) => {
++    const {state, session} = voice;
++    return <Stack spacing={1.5} sx={{mt: 2}} aria-label="语音设置">
++        <Divider />
++        <Typography variant="h6">语音</Typography>
++        <Typography role="status">房间语音 · {statusLabels[state.status]}</Typography>
++        <Typography variant="caption" color="text.secondary">进房自动收听，默认闭麦。语音与共享声音独立控制；建议佩戴耳机。</Typography>
++        <Typography>语音收听音量 · {state.volume}%</Typography>
++        <Slider aria-label="语音收听音量" value={state.volume} min={0} max={100} valueLabelDisplay="auto"
++            onChange={(_, value) => session.current?.setVolume(value as number)} />
++        <Button aria-pressed={state.deafened} onClick={() => session.current?.toggleDeafen()}>{state.deafened ? '恢复语音收听' : '停止语音收听'}</Button>
++        {state.status === 'idle' && <Button onClick={() => void session.current?.join()}>重新连接语音</Button>}
++        {state.playbackBlocked && <Button onClick={() => void session.current?.resumePlayback()}>点击播放语音</Button>}
++        {state.error && <Alert severity="warning">{state.error}</Alert>}
++        <Typography variant="caption" color="text.secondary">音量立即生效，仅影响你的收听。</Typography>
++    </Stack>;
++};
++
++export const VoiceMemberControls = ({participantId, name, state, session}: {
++    participantId: string; name: string; state: VoiceState; session: React.RefObject<VoiceSession | null>;
++}) => {
++    const member = state.members.find(member => member.participantId === participantId);
++    if (!member) return <Typography variant="caption" color="text.secondary">未连接语音</Typography>;
++    const speaking = state.speaking.includes(participantId);
++    const self = participantId === state.selfId;
++    const volume = state.participantVolumes[participantId] ?? 100;
++    return <Box>
++        <Typography variant="caption" color={speaking ? 'success.main' : 'text.secondary'}>
++            {member.stateKnown && member.muted ? '已闭麦' : speaking ? '正在说话' : '语音在线'}{member.deafened ? ' · 停止收听' : ''}
++        </Typography>
++        {!self && <Stack direction="row" spacing={1} sx={{alignItems: 'center', px: 0.5}}>
++            <Slider size="small" aria-label={`${name}的语音音量`} min={0} max={100} value={volume} valueLabelDisplay="auto"
++                onChange={(_, value) => session.current?.setParticipantVolume(participantId, value as number)} />
++            <Typography variant="caption" sx={{minWidth: 32, textAlign: 'right'}}>{volume}%</Typography>
++        </Stack>}
++    </Box>;
++};
+diff --git a/ui/src/voice/VoicePanel.tsx b/ui/src/voice/VoicePanel.tsx
+deleted file mode 100644
+index 41acda8..0000000
+--- a/ui/src/voice/VoicePanel.tsx
++++ /dev/null
+@@ -1,53 +0,0 @@
+-import React from 'react';
+-import {Alert, Box, Button, Chip, Paper, Stack, Typography} from '@mui/material';
+-import {initialVoiceState, VoiceSession} from './VoiceSession';
+-
+-export const VoicePanel = ({room}: {room: string}) => {
+-    const [state, setState] = React.useState(initialVoiceState);
+-    const [expanded, setExpanded] = React.useState(true);
+-    const session = React.useRef<VoiceSession | null>(null);
+-    React.useEffect(() => {
+-        const adapter = window.__PARTYLAN_VOICE_ADAPTER__;
+-        if (!adapter) return;
+-        const voice = new VoiceSession(room, adapter, setState);
+-        session.current = voice;
+-        const leave = () => voice.leave();
+-        window.addEventListener('partylan:voice-leave', leave);
+-        window.addEventListener('pagehide', leave);
+-        return () => {
+-            window.removeEventListener('partylan:voice-leave', leave);
+-            window.removeEventListener('pagehide', leave);
+-            voice.leave(); session.current = null;
+-        };
+-    }, [room]);
+-    const joined = state.status !== 'idle';
+-    const names = window.__PARTYLAN_VOICE_ADAPTER__?.names() || {};
+-    const labels = {idle: '未加入', connecting: '连接中', connected: '已连接', reconnecting: '重连中'};
+-    return <Paper component="aside" aria-label="房间语音" elevation={8} sx={{position: 'fixed', top: 88, left: '50%', transform: 'translateX(-50%)', zIndex: 46, width: 'min(300px, calc(100vw - 40px))', p: 1.5, borderRadius: 2, maxHeight: '60dvh', overflowY: 'auto', background: 'rgba(239, 252, 255, .97)', border: '1px solid rgba(41, 130, 157, .28)'}}>
+-        <Stack spacing={1}>
+-            <Stack direction="row" sx={{alignItems: 'center', justifyContent: 'space-between'}}>
+-                <Typography sx={{fontWeight: 800}}>房间语音 · {labels[state.status]}</Typography>
+-                <Button size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开'}</Button>
+-            </Stack>
+-            <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap'}}>
+-                <Button size="small" variant="contained" onClick={() => {
+-                    if (joined) session.current?.leave();
+-                    else if (session.current) void session.current.join();
+-                    else setState({...state, error: '语音组件未加载，请刷新页面'});
+-                }}>{joined ? '退出语音' : '加入语音'}</Button>
+-                {joined && <>
+-                    <Button size="small" disabled={state.status !== 'connected'} aria-pressed={!state.muted} onClick={() => void session.current?.enableMicrophone()}>{state.muted ? '开启麦克风' : '关闭麦克风'}</Button>
+-                    <Button size="small" aria-pressed={state.deafened} onClick={() => session.current?.toggleDeafen()}>{state.deafened ? '恢复收听' : '停止收听'}</Button>
+-                </>}
+-            </Stack>
+-            {state.playbackBlocked && <Button onClick={() => void session.current?.resumePlayback()}>点击播放语音</Button>}
+-            {state.error && <Alert severity="warning">{state.error}</Alert>}
+-            {expanded && joined && <Typography variant="caption" color="text.secondary">加入时默认闭麦。语音期间屏幕共享仅传画面，避免回声。</Typography>}
+-            {expanded && !!state.members.length && <Box aria-label="语音成员"><Typography variant="caption">语音成员（{state.members.length}/20）</Typography>
+-                <Stack spacing={0.5} sx={{mt: 0.5}}>{state.members.map(member => <Chip key={member.participantId} size="small" variant="outlined"
+-                    color={state.speaking.includes(member.participantId) ? 'success' : 'default'}
+-                    label={`${names[member.participantId] || '房间成员'} · ${member.stateKnown && member.muted ? '闭麦' : state.speaking.includes(member.participantId) ? '正在说话' : '在线'}${member.deafened ? ' · 停止收听' : ''}`} />)}</Stack>
+-            </Box>}
+-        </Stack>
+-    </Paper>;
+-};
+diff --git a/ui/src/voice/VoiceSession.ts b/ui/src/voice/VoiceSession.ts
+index 05d78e1..d16b0a2 100644
+--- a/ui/src/voice/VoiceSession.ts
++++ b/ui/src/voice/VoiceSession.ts
+@@ -13,13 +13,17 @@ export interface Credential {
+ export interface VoiceAdapter {
+     credential(room: string): Promise<Credential>;
+     names(): Record<string, string>;
+-    setActive(active: boolean): void;
++    participants(): VoiceParticipant[];
+     PeerConnection: typeof RTCPeerConnection;
+     WebSocket: typeof WebSocket;
+ }
+ declare global {
+     interface Window { __PARTYLAN_VOICE_ADAPTER__?: VoiceAdapter }
+ }
++export interface VoiceParticipant {
++    participantId: string;
++    name: string;
++}
+ export interface VoiceState {
+     status: 'idle' | 'connecting' | 'connected' | 'reconnecting';
+     muted: boolean;
+@@ -28,9 +32,12 @@ export interface VoiceState {
+     speaking: string[];
+     error: string;
+     playbackBlocked: boolean;
++    selfId: string;
++    volume: number;
++    participantVolumes: Record<string, number>;
+ }
+ export const initialVoiceState = (): VoiceState => ({
+-    status: 'idle', muted: true, deafened: false, members: [], speaking: [], error: '', playbackBlocked: false,
++    status: 'idle', muted: true, deafened: false, members: [], speaking: [], error: '', playbackBlocked: false, selfId: '', volume: 100, participantVolumes: {},
+ });
+ 
+ // The SFU is the only offerer. This transport never touches screen-share PCs.
+@@ -72,7 +79,6 @@ export class VoiceSession {
+     async join() {
+         if (this.wanted) return;
+         this.wanted = true;
+-        this.adapter.setActive(true);
+         this.update({status: 'connecting', error: ''});
+         await this.connect();
+     }
+@@ -83,6 +89,7 @@ export class VoiceSession {
+             const credential = await this.adapter.credential(this.room);
+             if (!current()) return;
+             this.participantId = credential.participantId;
++            this.update({selfId: this.participantId});
+             const pc = new this.adapter.PeerConnection({iceServers: credential.iceServers || []});
+             this.pc = pc;
+             this.revision = 0;
+@@ -106,8 +113,10 @@ export class VoiceSession {
+                 const element = new Audio();
+                 element.srcObject = new MediaStream([track]);
+                 element.autoplay = true;
++                element.volume = 0;
+                 element.muted = this.state.deafened;
+                 this.audio.set(track.id, element);
++                this.applyVolumes();
+                 void element.play().catch(() => { if (current()) this.update({playbackBlocked: true}); });
+                 track.onended = () => {
+                     if (this.audio.get(track.id) !== element) return;
+@@ -144,6 +153,7 @@ export class VoiceSession {
+                                 const receiver = pc.getTransceivers().find(t => t.mid === mid)?.receiver;
+                                 if (receiver && trackId) this.remoteTracks.set(receiver.track.id, trackId);
+                             }
++                            this.applyVolumes();
+                             // Reserve the microphone sender even for listen-only users.
+                             const microphone = pc.getTransceivers().find(t => t.receiver.track.kind === 'audio');
+                             if (microphone && !this.sender) {
+@@ -165,7 +175,7 @@ export class VoiceSession {
+                             if (!pc.remoteDescription) this.incomingCandidates.push(message.candidate);
+                             else await pc.addIceCandidate(message.candidate);
+                             break;
+-                        case 'members': this.update({members: message.members || []}); break;
++                        case 'members': this.update({members: message.members || []}); this.applyVolumes(); break;
+                         case 'auth-required': void this.renew(generation); break;
+                         case 'error':
+                             if (['voice_room_full', 'voice_unauthorized', 'voice_token_expired'].includes(message.code)) {
+@@ -241,6 +251,24 @@ export class VoiceSession {
+         this.context = undefined; this.analyser = undefined;
+         this.update({muted: true}); this.sendState();
+     }
++    private applyVolumes() {
++        this.audio.forEach((element, trackId) => {
++            const source = this.remoteTracks.get(trackId);
++            const member = this.state.members.find(member => member.trackId === source);
++            // An unmapped/reused receiver must not inherit another member's volume.
++            element.volume = member ? this.state.volume / 100 * (this.state.participantVolumes[member.participantId] ?? 100) / 100 : 0;
++        });
++    }
++    setVolume(volume: number) {
++        if (!Number.isFinite(volume)) return;
++        this.update({volume: Math.max(0, Math.min(100, volume))});
++        this.applyVolumes();
++    }
++    setParticipantVolume(participantId: string, volume: number) {
++        if (!participantId || participantId === this.participantId || !Number.isFinite(volume)) return;
++        this.update({participantVolumes: {...this.state.participantVolumes, [participantId]: Math.max(0, Math.min(100, volume))}});
++        this.applyVolumes();
++    }
+     toggleDeafen() {
+         const deafened = !this.state.deafened;
+         this.audio.forEach(element => { element.muted = deafened; });
+@@ -297,7 +325,6 @@ export class VoiceSession {
+     }
+     leave() {
+         this.wanted = false; this.cleanup(); this.retries = 0;
+-        this.adapter.setActive(false);
+         this.update(initialVoiceState());
+     }
+ }

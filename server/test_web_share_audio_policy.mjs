@@ -148,3 +148,19 @@ test('every unexpected audio track is stopped and removed', () => {
   assert.equal(result.stream.getAudioTracks().length, 0);
   assert.equal(stream.audio.every((track) => track.stopped), true);
 });
+
+for (const [options, surface, effective] of [
+  [{windowAudioEnabled:true, systemAudioEnabled:false}, 'browser', 'app'],
+  [{windowAudioEnabled:false, systemAudioEnabled:true}, 'monitor', 'system'],
+  [{windowAudioEnabled:true, systemAudioEnabled:true}, 'window', 'app'],
+  [{windowAudioEnabled:true, systemAudioEnabled:true}, 'monitor', 'system'],
+]) {
+  test(`UI audio options preserve ${surface} capture independently of voice`, () => {
+    const stream = fakeStream(surface);
+    assert.equal(buildCapturePreferences(options).requestAudio, true);
+    const result = sanitizeCapturedStream(stream, options, makeVideoOnlyStream);
+    assert.equal(result.stream, stream);
+    assert.equal(result.effectiveMode, effective);
+    assert.equal(stream.audio[0].stopped, false);
+  });
+}
