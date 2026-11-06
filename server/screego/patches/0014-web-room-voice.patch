@@ -1,0 +1,388 @@
+diff --git a/ui/src/Room.tsx b/ui/src/Room.tsx
+index 0bb5a02..75b1d44 100644
+--- a/ui/src/Room.tsx
++++ b/ui/src/Room.tsx
+@@ -30,6 +30,7 @@ import {useSnackbar} from 'notistack';
+ import {RoomUser} from './message';
+ import {useSettings, VideoDisplayMode} from './settings';
+ import {SettingDialog} from './SettingDialog';
++import {VoicePanel} from './voice/VoicePanel';
+ 
+ const HostStream: unique symbol = Symbol('mystream');
+ 
+@@ -333,6 +334,7 @@ export const Room = ({
+     return (
+         <div className={classes.videoContainer}>
+             <ConnectionDataPanel />
++            <VoicePanel room={state.id} />
+             {controlVisible && (
+                 <Paper className={classes.title} elevation={10} {...setHoverState}>
+                     <Tooltip title="复制房间链接">
+diff --git a/ui/src/voice/VoicePanel.tsx b/ui/src/voice/VoicePanel.tsx
+new file mode 100644
+index 0000000..41acda8
+--- /dev/null
++++ b/ui/src/voice/VoicePanel.tsx
+@@ -0,0 +1,53 @@
++import React from 'react';
++import {Alert, Box, Button, Chip, Paper, Stack, Typography} from '@mui/material';
++import {initialVoiceState, VoiceSession} from './VoiceSession';
++
++export const VoicePanel = ({room}: {room: string}) => {
++    const [state, setState] = React.useState(initialVoiceState);
++    const [expanded, setExpanded] = React.useState(true);
++    const session = React.useRef<VoiceSession | null>(null);
++    React.useEffect(() => {
++        const adapter = window.__PARTYLAN_VOICE_ADAPTER__;
++        if (!adapter) return;
++        const voice = new VoiceSession(room, adapter, setState);
++        session.current = voice;
++        const leave = () => voice.leave();
++        window.addEventListener('partylan:voice-leave', leave);
++        window.addEventListener('pagehide', leave);
++        return () => {
++            window.removeEventListener('partylan:voice-leave', leave);
++            window.removeEventListener('pagehide', leave);
++            voice.leave(); session.current = null;
++        };
++    }, [room]);
++    const joined = state.status !== 'idle';
++    const names = window.__PARTYLAN_VOICE_ADAPTER__?.names() || {};
++    const labels = {idle: '未加入', connecting: '连接中', connected: '已连接', reconnecting: '重连中'};
++    return <Paper component="aside" aria-label="房间语音" elevation={8} sx={{position: 'fixed', top: 88, left: '50%', transform: 'translateX(-50%)', zIndex: 46, width: 'min(300px, calc(100vw - 40px))', p: 1.5, borderRadius: 2, maxHeight: '60dvh', overflowY: 'auto', background: 'rgba(239, 252, 255, .97)', border: '1px solid rgba(41, 130, 157, .28)'}}>
++        <Stack spacing={1}>
++            <Stack direction="row" sx={{alignItems: 'center', justifyContent: 'space-between'}}>
++                <Typography sx={{fontWeight: 800}}>房间语音 · {labels[state.status]}</Typography>
++                <Button size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开'}</Button>
++            </Stack>
++            <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap'}}>
++                <Button size="small" variant="contained" onClick={() => {
++                    if (joined) session.current?.leave();
++                    else if (session.current) void session.current.join();
++                    else setState({...state, error: '语音组件未加载，请刷新页面'});
++                }}>{joined ? '退出语音' : '加入语音'}</Button>
++                {joined && <>
++                    <Button size="small" disabled={state.status !== 'connected'} aria-pressed={!state.muted} onClick={() => void session.current?.enableMicrophone()}>{state.muted ? '开启麦克风' : '关闭麦克风'}</Button>
++                    <Button size="small" aria-pressed={state.deafened} onClick={() => session.current?.toggleDeafen()}>{state.deafened ? '恢复收听' : '停止收听'}</Button>
++                </>}
++            </Stack>
++            {state.playbackBlocked && <Button onClick={() => void session.current?.resumePlayback()}>点击播放语音</Button>}
++            {state.error && <Alert severity="warning">{state.error}</Alert>}
++            {expanded && joined && <Typography variant="caption" color="text.secondary">加入时默认闭麦。语音期间屏幕共享仅传画面，避免回声。</Typography>}
++            {expanded && !!state.members.length && <Box aria-label="语音成员"><Typography variant="caption">语音成员（{state.members.length}/20）</Typography>
++                <Stack spacing={0.5} sx={{mt: 0.5}}>{state.members.map(member => <Chip key={member.participantId} size="small" variant="outlined"
++                    color={state.speaking.includes(member.participantId) ? 'success' : 'default'}
++                    label={`${names[member.participantId] || '房间成员'} · ${member.stateKnown && member.muted ? '闭麦' : state.speaking.includes(member.participantId) ? '正在说话' : '在线'}${member.deafened ? ' · 停止收听' : ''}`} />)}</Stack>
++            </Box>}
++        </Stack>
++    </Paper>;
++};
+diff --git a/ui/src/voice/VoiceSession.ts b/ui/src/voice/VoiceSession.ts
+new file mode 100644
+index 0000000..05d78e1
+--- /dev/null
++++ b/ui/src/voice/VoiceSession.ts
+@@ -0,0 +1,303 @@
++export interface VoiceMember {
++    participantId: string;
++    trackId: string;
++    muted: boolean;
++    deafened: boolean;
++    stateKnown: boolean;
++}
++export interface Credential {
++    token: string;
++    participantId: string;
++    iceServers?: RTCIceServer[];
++}
++export interface VoiceAdapter {
++    credential(room: string): Promise<Credential>;
++    names(): Record<string, string>;
++    setActive(active: boolean): void;
++    PeerConnection: typeof RTCPeerConnection;
++    WebSocket: typeof WebSocket;
++}
++declare global {
++    interface Window { __PARTYLAN_VOICE_ADAPTER__?: VoiceAdapter }
++}
++export interface VoiceState {
++    status: 'idle' | 'connecting' | 'connected' | 'reconnecting';
++    muted: boolean;
++    deafened: boolean;
++    members: VoiceMember[];
++    speaking: string[];
++    error: string;
++    playbackBlocked: boolean;
++}
++export const initialVoiceState = (): VoiceState => ({
++    status: 'idle', muted: true, deafened: false, members: [], speaking: [], error: '', playbackBlocked: false,
++});
++
++// The SFU is the only offerer. This transport never touches screen-share PCs.
++export class VoiceSession {
++    state = initialVoiceState();
++    private generation = 0;
++    private wanted = false;
++    private socket?: WebSocket;
++    private pc?: RTCPeerConnection;
++    private sender?: RTCRtpSender;
++    private microphone?: MediaStream;
++    private audio = new Map<string, HTMLAudioElement>();
++    private retry?: ReturnType<typeof setTimeout>;
++    private watchdog?: ReturnType<typeof setTimeout>;
++    private meter?: ReturnType<typeof setInterval>;
++    private context?: AudioContext;
++    private analyser?: AnalyserNode;
++    private retries = 0;
++    private renewing = false;
++    private micRequest = false;
++    private revision = 0;
++    private participantId = '';
++    private outgoingCandidates: RTCIceCandidateInit[] = [];
++    private incomingCandidates: RTCIceCandidateInit[] = [];
++    private remoteTracks = new Map<string, string>();
++    private answering = false;
++    private measuring = false;
++
++    constructor(private room: string, private adapter: VoiceAdapter, private changed: (state: VoiceState) => void) {}
++
++    private update(patch: Partial<VoiceState>) {
++        this.state = {...this.state, ...patch};
++        this.changed(this.state);
++    }
++    private send(value: object) {
++        if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(value));
++    }
++    private sendState() { this.send({type: 'client-state', muted: this.state.muted, deafened: this.state.deafened}); }
++    async join() {
++        if (this.wanted) return;
++        this.wanted = true;
++        this.adapter.setActive(true);
++        this.update({status: 'connecting', error: ''});
++        await this.connect();
++    }
++    private async connect() {
++        const generation = ++this.generation;
++        const current = () => this.wanted && generation === this.generation;
++        try {
++            const credential = await this.adapter.credential(this.room);
++            if (!current()) return;
++            this.participantId = credential.participantId;
++            const pc = new this.adapter.PeerConnection({iceServers: credential.iceServers || []});
++            this.pc = pc;
++            this.revision = 0;
++            this.outgoingCandidates = [];
++            this.incomingCandidates = [];
++            this.answering = false;
++            const url = new URL('/voice-web-ws', location.href);
++            url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
++            const socket = new this.adapter.WebSocket(url.href);
++            this.socket = socket;
++            this.watchdog = setTimeout(() => { if (current()) this.failed('语音连接超时，请检查网络后重试'); }, 15000);
++            pc.onicecandidate = ({candidate}) => {
++                if (!candidate || !current()) return;
++                if (this.answering || !this.revision) this.outgoingCandidates.push(candidate.toJSON());
++                else this.send({type: 'ice-candidate', revision: this.revision, candidate: candidate.toJSON()});
++            };
++            pc.ontrack = ({track}) => {
++                if (!current()) return;
++                const previous = this.audio.get(track.id);
++                if (previous) { previous.pause(); previous.srcObject = null; }
++                const element = new Audio();
++                element.srcObject = new MediaStream([track]);
++                element.autoplay = true;
++                element.muted = this.state.deafened;
++                this.audio.set(track.id, element);
++                void element.play().catch(() => { if (current()) this.update({playbackBlocked: true}); });
++                track.onended = () => {
++                    if (this.audio.get(track.id) !== element) return;
++                    element.pause(); element.srcObject = null; this.audio.delete(track.id);
++                };
++            };
++            pc.onconnectionstatechange = () => {
++                if (!current()) return;
++                if (pc.connectionState === 'connected') {
++                    clearTimeout(this.watchdog);
++                    this.retries = 0;
++                    this.update({status: 'connected', error: ''});
++                }
++                if (pc.connectionState === 'failed') this.failed('语音网络连接失败，正在重试');
++            };
++            socket.onopen = () => { if (current()) this.send({type: 'auth', token: credential.token}); };
++            let queue = Promise.resolve();
++            socket.onmessage = ({data}) => {
++                queue = queue.then(async () => {
++                    if (!current()) return;
++                    const message = JSON.parse(data);
++                    switch (message.type) {
++                        case 'offer': {
++                            this.answering = true;
++                            this.revision = message.revision;
++                            await pc.setRemoteDescription({type: 'offer', sdp: message.sdp});
++                            if (!current()) return;
++                            // A reused receive transceiver retains its browser track ID.
++                            // Map that ID to the SFU's participant track ID by SDP MID.
++                            this.remoteTracks.clear();
++                            for (const section of message.sdp.split(/\r?\nm=/)) {
++                                const mid = section.match(/^a=mid:(.+)\r?$/m)?.[1].trim();
++                                const trackId = section.match(/^a=msid:\S+ (\S+)/m)?.[1];
++                                const receiver = pc.getTransceivers().find(t => t.mid === mid)?.receiver;
++                                if (receiver && trackId) this.remoteTracks.set(receiver.track.id, trackId);
++                            }
++                            // Reserve the microphone sender even for listen-only users.
++                            const microphone = pc.getTransceivers().find(t => t.receiver.track.kind === 'audio');
++                            if (microphone && !this.sender) {
++                                microphone.direction = 'sendrecv';
++                                this.sender = microphone.sender;
++                            }
++                            const answer = await pc.createAnswer();
++                            await pc.setLocalDescription(answer);
++                            if (!current()) return;
++                            this.send({type: 'answer', revision: message.revision, sdp: answer.sdp});
++                            this.answering = false;
++                            for (const candidate of this.outgoingCandidates.splice(0)) this.send({type: 'ice-candidate', revision: this.revision, candidate});
++                            for (const candidate of this.incomingCandidates.splice(0)) await pc.addIceCandidate(candidate);
++                            this.sendState();
++                            break;
++                        }
++                        case 'ice-candidate':
++                            if (message.revision !== this.revision) break;
++                            if (!pc.remoteDescription) this.incomingCandidates.push(message.candidate);
++                            else await pc.addIceCandidate(message.candidate);
++                            break;
++                        case 'members': this.update({members: message.members || []}); break;
++                        case 'auth-required': void this.renew(generation); break;
++                        case 'error':
++                            if (['voice_room_full', 'voice_unauthorized', 'voice_token_expired'].includes(message.code)) {
++                                this.leave(); this.update({error: message.code === 'voice_room_full' ? '语音房间已满（20 人）' : '语音身份已失效，请重新加入'});
++                            } else if (message.code !== 'voice_stale_revision') throw new Error(message.code);
++                            break;
++                    }
++                }).catch(() => { if (current()) this.failed('语音协商失败，正在重试'); });
++            };
++            socket.onclose = () => { if (current()) this.failed('语音已断开，正在重试'); };
++            socket.onerror = () => { if (current()) this.failed('语音服务连接失败，正在重试'); };
++            this.meter = setInterval(() => void this.measure(), 250);
++        } catch {
++            if (current()) this.failed('无法加入语音，请确认登录状态和网络');
++        }
++    }
++    private async renew(generation: number) {
++        if (this.renewing) return;
++        this.renewing = true;
++        try {
++            const credential = await this.adapter.credential(this.room);
++            if (this.wanted && generation === this.generation) {
++                // Refresh optional TURN credentials for later ICE allocations too.
++                this.pc?.setConfiguration({iceServers: credential.iceServers || []});
++                this.send({type: 'auth-refresh', token: credential.token});
++            }
++        } catch {
++            if (generation === this.generation) this.failed('语音身份续签失败，正在重试');
++        } finally { this.renewing = false; }
++    }
++    async enableMicrophone() {
++        if (this.micRequest || this.state.status !== 'connected') return;
++        if (!this.state.muted) { this.mute(); return; }
++        const generation = this.generation;
++        this.micRequest = true;
++        try {
++            // Permission is only requested from this explicit user action.
++            const stream = await navigator.mediaDevices.getUserMedia({audio: {
++                channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
++            }, video: false});
++            if (!this.wanted || generation !== this.generation || !this.sender) { stream.getTracks().forEach(t => t.stop()); return; }
++            this.microphone = stream;
++            const track = stream.getAudioTracks()[0];
++            await this.sender.replaceTrack(track);
++            if (!this.wanted || generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); return; }
++            const parameters = this.sender.getParameters();
++            if (parameters.encodings.length) {
++                parameters.encodings.forEach(encoding => { encoding.maxBitrate = 32000; });
++                await this.sender.setParameters(parameters).catch(() => undefined);
++            }
++            if (!this.wanted || generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); return; }
++            track.onended = () => { if (generation === this.generation) this.mute(); };
++            try {
++                this.context = new AudioContext();
++                this.analyser = this.context.createAnalyser();
++                this.analyser.fftSize = 256;
++                this.context.createMediaStreamSource(stream).connect(this.analyser);
++                await this.context.resume();
++            } catch { /* Speech indicators are optional; the microphone still works. */ }
++            if (!this.wanted || generation !== this.generation) return;
++            this.update({muted: false, error: ''}); this.sendState();
++        } catch {
++            if (generation === this.generation) {
++                this.mute(); this.update({error: '麦克风不可用，请检查权限或设备；仍可收听'});
++            }
++        } finally { this.micRequest = false; }
++    }
++    private mute() {
++        this.microphone?.getTracks().forEach(t => t.stop());
++        this.microphone = undefined;
++        void this.sender?.replaceTrack(null).catch(() => undefined);
++        void this.context?.close().catch(() => undefined);
++        this.context = undefined; this.analyser = undefined;
++        this.update({muted: true}); this.sendState();
++    }
++    toggleDeafen() {
++        const deafened = !this.state.deafened;
++        this.audio.forEach(element => { element.muted = deafened; });
++        this.update({deafened}); this.sendState();
++    }
++    async resumePlayback() {
++        try { await Promise.all([...this.audio.values()].map(audio => audio.play())); this.update({playbackBlocked: false}); }
++        catch { this.update({playbackBlocked: true}); }
++    }
++    private async measure() {
++        if (this.measuring || !this.pc) return;
++        this.measuring = true;
++        const generation = this.generation;
++        const tracks = new Set<string>();
++        // Decoded audio levels work even when the SFU does not negotiate the
++        // optional ssrc-audio-level RTP extension (including native clients).
++        try {
++            const stats = await this.pc.getStats();
++            stats.forEach(report => {
++                if (report.type === 'inbound-rtp' && report.kind === 'audio' && report.audioLevel > 0.02) tracks.add(this.remoteTracks.get(report.trackIdentifier) || report.trackIdentifier);
++            });
++        } catch { /* Statistics are optional. */ }
++        finally { this.measuring = false; }
++        if (generation !== this.generation) return;
++        this.pc?.getReceivers().forEach(receiver => {
++            const source = receiver.getSynchronizationSources?.()[0];
++            if (source && performance.now() - source.timestamp < 1000 && (source.audioLevel || 0) > 0.02 && !receiver.track.muted) tracks.add(this.remoteTracks.get(receiver.track.id) || receiver.track.id);
++        });
++        const speaking = this.state.members.filter(member => tracks.has(member.trackId) && (!member.stateKnown || !member.muted)).map(member => member.participantId);
++        if (this.analyser && !this.state.muted) {
++            const samples = new Uint8Array(this.analyser.fftSize);
++            this.analyser.getByteTimeDomainData(samples);
++            const energy = samples.reduce((sum, sample) => sum + ((sample - 128) / 128) ** 2, 0) / samples.length;
++            if (energy > 0.0004) speaking.push(this.participantId);
++        }
++        if (speaking.join() !== this.state.speaking.join()) this.update({speaking});
++    }
++    private failed(error: string) {
++        if (!this.wanted) return;
++        this.cleanup();
++        if (++this.retries > 5) { this.leave(); this.update({error: '语音重连失败，请手动重新加入'}); return; }
++        this.update({status: 'reconnecting', muted: true, members: [], speaking: [], error});
++        this.retry = setTimeout(() => void this.connect(), Math.min(1000 * 2 ** (this.retries - 1), 10000));
++    }
++    private cleanup() {
++        ++this.generation;
++        clearTimeout(this.retry); clearTimeout(this.watchdog); clearInterval(this.meter);
++        if (this.socket) { this.socket.onclose = null; this.socket.onerror = null; this.socket.close(); }
++        this.socket = undefined;
++        this.mute();
++        this.pc?.close(); this.pc = undefined; this.sender = undefined;
++        this.remoteTracks.clear();
++        this.audio.forEach(element => { element.pause(); element.srcObject = null; }); this.audio.clear();
++    }
++    leave() {
++        this.wanted = false; this.cleanup(); this.retries = 0;
++        this.adapter.setActive(false);
++        this.update(initialVoiceState());
++    }
++}

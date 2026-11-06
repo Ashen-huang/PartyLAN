@@ -67,6 +67,7 @@ func run() error {
 	api := webrtc.NewAPI(webrtc.WithSettingEngine(settingEngine))
 	voiceServer, err := voicesfu.NewServer(voicesfu.Config{
 		Version:         version,
+		WebOrigins:      strings.Fields(os.Getenv("VOICE_SFU_WEB_ORIGINS")),
 		Secret:          []byte(secret),
 		MaxParticipants: maxParticipants,
 		API:             api,

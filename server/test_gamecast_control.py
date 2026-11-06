@@ -260,7 +260,7 @@ class ControlPlaneTest(unittest.TestCase):
         self.assertEqual(lease["audioMode"], "exclude-process")
         self.assertEqual(room["audioMode"], "exclude-process")
 
-    def test_voice_authorization_requires_current_client_presence(self):
+    def test_voice_authorization_requires_owned_current_presence(self):
         participant = self.control.authorize_voice(
             "room-1", "client-owner", "owner"
         )
@@ -276,10 +276,11 @@ class ControlPlaneTest(unittest.TestCase):
             },
             "webuser",
         )
-        with self.assertRaises(ControlError) as caught:
-            self.control.authorize_voice("room-1", "web-member", "webuser")
-        self.assertEqual(caught.exception.code, "voice_client_required")
-        self.assertEqual(caught.exception.status, 403)
+        participant = self.control.authorize_voice("room-1", "web-member", "webuser")
+        self.assertEqual(participant["clientType"], "web")
+        for room, user in [("another-room", "webuser"), ("room-1", "other-user")]:
+            with self.assertRaises(ControlError):
+                self.control.authorize_voice(room, "web-member", user)
 
         with self.assertRaises(ControlError) as caught:
             self.control.authorize_voice("room-1", "client-owner", "other-user")

@@ -324,7 +324,7 @@ class RegisterControlAPITest(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertFalse(response["ok"])
 
-    def test_voice_token_rejects_web_presence_and_missing_secret(self):
+    def test_voice_token_accepts_web_presence_and_rejects_missing_secret(self):
         status, _ = self.request(
             "POST",
             "/api/presence/join",
@@ -343,8 +343,10 @@ class RegisterControlAPITest(unittest.TestCase):
             "/api/voice/token",
             {"room": "web-voice-room", "participantId": "web-voice"},
         )
-        self.assertEqual(status, 403)
-        self.assertEqual(response["code"], "voice_client_required")
+        self.assertEqual(status, 200)
+        claims = verify_voice_token("test-voice-secret", response["token"])
+        self.assertEqual(claims["clientType"], "web")
+        self.assertEqual(claims["exp"] - claims["iat"], 60)
 
         register.GAMECAST_VOICE_SECRET = ""
         status, response = self.request(

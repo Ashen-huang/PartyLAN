@@ -91,7 +91,18 @@
     };
   }
 
+  // Stop the original tracks too: existing screen RTP senders may still own them.
+  function enforceVoiceIsolation(stream, active) {
+    if (!active || !stream) return stream;
+    stream.getAudioTracks().slice().forEach(function (track) {
+      track.stop();
+      if (typeof stream.removeTrack === 'function') stream.removeTrack(track);
+    });
+    return stream;
+  }
+
   return {
+    enforceVoiceIsolation: enforceVoiceIsolation,
     POLICY_VERSION: POLICY_VERSION,
     buildCapturePreferences: buildCapturePreferences,
     sanitizeCapturedStream: sanitizeCapturedStream

@@ -17,7 +17,18 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
+type webMember struct {
+	ParticipantID string `json:"participantId"`
+	TrackID       string `json:"trackId"`
+	Muted         bool   `json:"muted"`
+	Deafened      bool   `json:"deafened"`
+	StateKnown    bool   `json:"stateKnown"`
+}
+
 type wireSignal struct {
+	Members          []webMember              `json:"members,omitempty"`
+	Muted            bool                     `json:"muted,omitempty"`
+	Deafened         bool                     `json:"deafened,omitempty"`
 	Type             string                   `json:"type"`
 	Revision         uint64                   `json:"revision,omitempty"`
 	SDP              string                   `json:"sdp,omitempty"`
@@ -42,6 +53,9 @@ type peerSession struct {
 	closed        chan struct{}
 	authUpdated   chan struct{}
 	expiresAt     atomic.Int64
+	clientType    string
+	muted         atomic.Bool
+	deafened      atomic.Bool
 }
 
 func newPeerSession(server *Server, connection *websocket.Conn, claims voicesfuauth.Claims) (*peerSession, error) {
@@ -62,11 +76,13 @@ func newPeerSession(server *Server, connection *websocket.Conn, claims voicesfua
 		pc:            pc,
 		room:          claims.Room,
 		participantID: claims.ParticipantID,
+		clientType:    claims.ClientType,
 		relayKey:      fmt.Sprintf("%s-%d", privateID(claims.ParticipantID), key),
 		closed:        make(chan struct{}),
 		authUpdated:   make(chan struct{}, 1),
 	}
 	session.expiresAt.Store(claims.ExpiresAt)
+	session.muted.Store(claims.ClientType == "web")
 	pc.OnICECandidate(session.onICECandidate)
 	pc.OnTrack(session.onTrack)
 	pc.OnConnectionStateChange(session.onConnectionStateChange)
@@ -137,9 +153,17 @@ func (p *peerSession) handleSignal(signal wireSignal) {
 		if err := p.pc.AddICECandidate(*signal.Candidate); err != nil {
 			_ = p.send(wireSignal{Type: "error", Code: "voice_candidate_invalid"})
 		}
+	case "client-state":
+		if p.clientType != "web" {
+			_ = p.send(wireSignal{Type: "error", Code: "voice_signal_type_invalid"})
+			return
+		}
+		p.muted.Store(signal.Muted)
+		p.deafened.Store(signal.Deafened)
+		p.server.broadcastState(p.room)
 	case "auth-refresh":
 		claims, err := p.server.verifier.Verify(signal.Token)
-		if err != nil || claims.Room != p.room || claims.ParticipantID != p.participantID {
+		if err != nil || claims.Room != p.room || claims.ParticipantID != p.participantID || claims.ClientType != p.clientType {
 			p.Close("voice_unauthorized")
 			return
 		}
@@ -202,6 +226,12 @@ func (p *peerSession) onConnectionStateChange(state webrtc.PeerConnectionState) 
 }
 
 func (p *peerSession) watchExpiry() {
+	var reminders <-chan time.Time
+	if p.clientType == "web" {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		reminders = ticker.C
+	}
 	for {
 		expiresAt := time.Unix(p.expiresAt.Load(), 0)
 		remaining := expiresAt.Sub(p.server.now())
@@ -211,21 +241,17 @@ func (p *peerSession) watchExpiry() {
 		}
 		timer := time.NewTimer(remaining)
 		select {
+		case <-reminders:
+			timer.Stop()
+			if err := p.send(wireSignal{Type: "auth-required"}); err != nil {
+				p.Close("voice_signal_failed")
+				return
+			}
 		case <-timer.C:
 		case <-p.authUpdated:
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
-			}
+			timer.Stop()
 		case <-p.closed:
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
-			}
+			timer.Stop()
 			return
 		}
 	}

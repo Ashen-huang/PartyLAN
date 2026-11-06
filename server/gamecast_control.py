@@ -53,6 +53,7 @@ def issue_voice_token(
     now=None,
     ttl=15,
     jti_factory=None,
+    client_type="client",
 ):
     secret = str(secret or "").strip()
     room_id = str(room_id or "").strip()
@@ -60,6 +61,8 @@ def issue_voice_token(
     if not secret:
         raise ControlError("voice_unavailable", 503)
     if not room_id or len(room_id) > 120 or not participant_id or len(participant_id) > 128:
+        raise ControlError("voice_token_invalid", 400)
+    if client_type not in VALID_CLIENT_TYPES:
         raise ControlError("voice_token_invalid", 400)
     issued_at = int(time.time() if now is None else now)
     ttl = max(1, min(int(ttl), 60))
@@ -69,7 +72,7 @@ def issue_voice_token(
         "aud": VOICE_TOKEN_AUDIENCE,
         "room": room_id,
         "participantId": participant_id,
-        "clientType": "client",
+        "clientType": client_type,
         "iat": issued_at,
         "exp": expires_at,
         "jti": str(jti_factory()),
@@ -105,7 +108,7 @@ def verify_voice_token(secret, token, now=None, audience=VOICE_TOKEN_AUDIENCE):
     required_text = ("aud", "room", "participantId", "clientType", "jti")
     if any(not isinstance(claims.get(field), str) or not claims[field] for field in required_text):
         raise ControlError("voice_token_invalid", 401)
-    if claims["aud"] != audience or claims["clientType"] != "client":
+    if claims["aud"] != audience or claims["clientType"] not in VALID_CLIENT_TYPES:
         raise ControlError("voice_token_invalid", 401)
     if len(claims["room"]) > 120 or len(claims["participantId"]) > 128:
         raise ControlError("voice_token_invalid", 401)
@@ -117,6 +120,22 @@ def verify_voice_token(secret, token, now=None, audience=VOICE_TOKEN_AUDIENCE):
     if claims["exp"] <= checked_at:
         raise ControlError("voice_token_expired", 401)
     return claims
+
+
+def issue_voice_ice_servers(turn_urls, turn_secret, participant_id, now=None):
+    """Optional coturn REST credentials; independent of Screego's internal TURN."""
+    urls = [url.strip() for url in str(turn_urls or "").split(",") if url.strip()]
+    if not urls:
+        return []
+    if not turn_secret or any(not url.startswith(("turn:", "turns:")) for url in urls):
+        raise ControlError("voice_unavailable", 503)
+    expires = int(time.time() if now is None else now) + 3600
+    identity = hashlib.sha256(participant_id.encode("utf-8")).hexdigest()[:16]
+    username = str(expires) + ":" + identity
+    credential = base64.b64encode(hmac.new(
+        turn_secret.encode("utf-8"), username.encode("ascii"), hashlib.sha1
+    ).digest()).decode("ascii")
+    return [{"urls": urls, "username": username, "credential": credential}]
 
 
 class ControlPlane:
@@ -301,8 +320,6 @@ class ControlPlane:
             participant = self._get_participant_locked(
                 room_id, participant_id, auth_user
             )
-            if participant.get("client_type") != "client":
-                raise ControlError("voice_client_required", 403)
             return self._build_participant(room_id, participant, now)
 
     def claim_share(self, data, auth_user):

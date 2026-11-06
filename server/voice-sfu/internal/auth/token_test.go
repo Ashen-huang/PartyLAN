@@ -54,7 +54,7 @@ func TestVerifierAcceptsPresenceBoundClientToken(t *testing.T) {
 	}
 }
 
-func TestVerifierRejectsTamperingExpiryAudienceAndWebClients(t *testing.T) {
+func TestVerifierRejectsTamperingExpiryAudienceAndUnknownClients(t *testing.T) {
 	tests := []struct {
 		name   string
 		token  func(*testing.T) string
@@ -93,10 +93,10 @@ func TestVerifierRejectsTamperingExpiryAudienceAndWebClients(t *testing.T) {
 			wanted: ErrInvalidToken,
 		},
 		{
-			name: "web client",
+			name: "unknown client",
 			token: func(t *testing.T) string {
 				claims := validClaims()
-				claims.ClientType = "web"
+				claims.ClientType = "unknown"
 				return signedToken(t, "test-secret", claims)
 			},
 			wanted: ErrInvalidToken,
@@ -125,5 +125,14 @@ func TestVerifierRejectsInvalidFieldBoundaries(t *testing.T) {
 		if _, err := verifier().Verify(signedToken(t, "test-secret", claims)); !errors.Is(err, ErrInvalidToken) {
 			t.Fatalf("case %d error = %v, want invalid", index, err)
 		}
+	}
+}
+
+func TestVerifierAcceptsWebToken(t *testing.T) {
+	claims := validClaims()
+	claims.ClientType = "web"
+	claims.ExpiresAt = claims.IssuedAt + 60
+	if _, err := verifier().Verify(signedToken(t, "test-secret", claims)); err != nil {
+		t.Fatal(err)
 	}
 }

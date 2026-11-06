@@ -19,7 +19,7 @@ from credential_store import (
     CredentialStoreError,
     create_user as create_credential_user,
 )
-from gamecast_control import ControlError, ControlPlane, issue_voice_token
+from gamecast_control import ControlError, ControlPlane, issue_voice_token, issue_voice_ice_servers
 
 HTPASSWD_FILE = os.environ.get('SCREEGO_USERS_FILE_HOST', '/etc/gamecast-sfu/users.htpasswd')
 HISTORY_DIR = os.environ.get('GAMECAST_HISTORY_DIR', '/root/screego/history')
@@ -28,6 +28,8 @@ LISTEN_PORT = int(os.environ.get('GAMECAST_CONTROL_PORT', '5052'))
 ROOM_STATE_TTL = 15
 VOICE_TOKEN_TTL = 15
 GAMECAST_VOICE_SECRET = os.environ.get('GAMECAST_VOICE_SECRET', '').strip()
+GAMECAST_VOICE_TURN_URLS = os.environ.get('GAMECAST_VOICE_TURN_URLS', '')
+GAMECAST_VOICE_TURN_SECRET = os.environ.get('GAMECAST_VOICE_TURN_SECRET', '')
 GAMECAST_UNIFIED_SFU_ENABLED = os.environ.get(
     'GAMECAST_UNIFIED_SFU_ENABLED', ''
 ).strip().lower() in ('1', 'true', 'yes', 'on')
@@ -1137,7 +1139,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 GAMECAST_VOICE_SECRET,
                 participant['room'],
                 participant['participantId'],
-                ttl=VOICE_TOKEN_TTL,
+                ttl=60 if participant['clientType'] == 'web' else VOICE_TOKEN_TTL,
+                client_type=participant['clientType'],
+            )
+            ice_servers = issue_voice_ice_servers(
+                GAMECAST_VOICE_TURN_URLS, GAMECAST_VOICE_TURN_SECRET, participant['participantId']
             )
         except ControlError as error:
             self.send_control_error(error)
@@ -1146,6 +1152,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             'ok': True,
             'token': issued['token'],
             'expiresAtUnix': issued['expiresAtUnix'],
+            'iceServers': ice_servers,
         })
 
     def handle_share(self, request_path, data):

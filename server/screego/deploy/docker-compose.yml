@@ -1,6 +1,6 @@
 services:
   screego:
-    image: gamecast-sfu:native-web-ui-v14-20260827
+    image: gamecast-sfu:partylan-web-voice-v1-20261106
     container_name: screego
     restart: unless-stopped
     network_mode: "host"
@@ -20,7 +20,7 @@ services:
     command: ["serve"]
 
   voice-sfu:
-    image: partylan-voice-sfu:v1-20260731
+    image: partylan-voice-sfu:web-voice-v1-20261106
     container_name: partylan-voice-sfu
     restart: unless-stopped
     network_mode: "host"
@@ -30,4 +30,5 @@ services:
       VOICE_SFU_UDP_ADDR: "0.0.0.0:5054"
       VOICE_SFU_PUBLIC_IP: "${VOICE_SFU_PUBLIC_IP}"
       VOICE_SFU_ROOM_LIMIT: "20"
+      VOICE_SFU_WEB_ORIGINS: "${VOICE_SFU_WEB_ORIGINS:-https://partylanapp.com}"
       VOICE_SFU_ICE_SERVERS_JSON: "${VOICE_SFU_ICE_SERVERS_JSON:-[]}"

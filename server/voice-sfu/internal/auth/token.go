@@ -74,7 +74,7 @@ func (v Verifier) Verify(token string) (Claims, error) {
 		now = v.Now()
 	}
 	checkedAt := now.Unix()
-	if claims.Audience != audience || claims.ClientType != "client" ||
+	if claims.Audience != audience || (claims.ClientType != "client" && claims.ClientType != "web") ||
 		!validText(claims.Room, 120) || !validText(claims.ParticipantID, 128) ||
 		!validText(claims.TokenID, 128) || claims.IssuedAt > checkedAt+5 ||
 		claims.ExpiresAt <= claims.IssuedAt || claims.ExpiresAt-claims.IssuedAt > 60 {
