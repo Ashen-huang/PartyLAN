@@ -143,3 +143,9 @@ foreach ($test in $tests) {
 故障通过注入自适应降档状态构造，采集和收发使用真实 Chromium；不等同于真实系统 CPU 限流。
 公开更新和验证范围见 [CHANGELOG.md](../../CHANGELOG.md)，部署与回滚见 [deploy.md](deploy.md)。
 具体环境的备份路径与部署快照应保存在该环境的发布记录中。
+
+## 2026-11-28 项目主页链接（0023）
+
+`0023-project-homepage-link.patch` 在 0001–0022 后应用，将大厅“项目主页”按钮
+指向 `https://github.com/Ashen-huang/PartyLAN`。修改嵌入式 UI 后需重新构建网页服务镜像，
+并在发布后核验页面加载的新资源与实际链接。

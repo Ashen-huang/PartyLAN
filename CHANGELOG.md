@@ -4,6 +4,7 @@
 
 ## 2026.11.28
 
+- 修正网页大厅“项目主页”链接，指向 PartyLAN 仓库 `https://github.com/Ashen-huang/PartyLAN`。
 - 修复共享因网络或系统负载波动降档后，长期无法恢复的问题；低动作内容和低档流量少不再永久阻止试升档。
 - 优化逐级恢复与档位切换观察，真实拥塞、重传和 CPU 压力仍保留回退保护。
 - 观看端按实际到达帧率调整缓冲，持续收到视频但播放停住时先恢复播放器，持续失败才请求连接恢复。
@@ -36,6 +37,6 @@
 
 ## 开发入口
 
-网页 UI 通过 `server/screego/patches/0001–0022` 修改锁定版本的 Screego 上游，
+网页 UI 通过 `server/screego/patches/0001–0023` 修改锁定版本的 Screego 上游，
 部署时还需同步 `server/screego/deploy/` 中的媒体兼容脚本。详细步骤见
 [网页开发说明](server/screego/README.md)与[发布和回滚说明](server/screego/deploy.md)。

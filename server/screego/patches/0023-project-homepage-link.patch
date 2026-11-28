@@ -1,0 +1,12 @@
+diff --git a/ui/src/RoomManage.tsx b/ui/src/RoomManage.tsx
+--- a/ui/src/RoomManage.tsx
++++ b/ui/src/RoomManage.tsx
+@@ -400,7 +400,7 @@
+                         </Box>
+ 
+                         <Link
+-                            href="https://github.com/screego/server/"
++                            href="https://github.com/Ashen-huang/PartyLAN"
+                             target="_blank"
+                             rel="noreferrer"
+                         >
