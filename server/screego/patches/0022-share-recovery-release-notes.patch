@@ -1,0 +1,18 @@
+diff --git a/ui/src/releaseNotes.ts b/ui/src/releaseNotes.ts
+--- a/ui/src/releaseNotes.ts
++++ b/ui/src/releaseNotes.ts
+@@ -1,4 +1,14 @@
+ export const releaseNotes = [
++    {
++        version: '2026.11.28',
++        date: '2026年11月28日',
++        title: '共享在波动后自动恢复',
++        changes: [
++            '修复网络或系统负载波动后共享长期停在低画质的问题，链路稳定后逐级恢复分辨率和帧率。',
++            '优化观看端缓冲回落，并增加视频持续到达但播放停住时的自动恢复。',
++            '修复编码参数异步更新可能相互覆盖的问题，保留弱网保护和独立语音。',
++        ],
++    },
+     {
+         version: '2026.11.25',
+         date: '2026年11月25日',

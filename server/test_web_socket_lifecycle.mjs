@@ -126,6 +126,7 @@ function loadLifecycleHarness() {
       return 1;
     },
     window: {
+      addEventListener() {},
       WebSocket: FakeWebSocket,
     },
   };

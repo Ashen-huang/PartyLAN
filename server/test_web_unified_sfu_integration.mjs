@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
+const audioPolicy = require('./web_share_audio_policy.js');
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const injectPath = path.join(serverDir, 'screego', 'deploy', 'inject.js');
 const injectSource = fs.readFileSync(injectPath, 'utf8').replace(/\r\n/g, '\n');
@@ -144,7 +147,8 @@ function loadHarness(fetchImpl = async () => jsonResponse({ ok: false }), docume
       '    heartbeatWebShare: heartbeatWebShare,',
       '    releaseWebShare: releaseWebShare,',
       '    requestDisplayMediaWithCompatibilityFallback: requestDisplayMediaWithCompatibilityFallback,',
-      '    buildCompatibilityDisplayMediaRequest: buildCompatibilityDisplayMediaRequest',
+      '    buildCompatibilityDisplayMediaRequest: buildCompatibilityDisplayMediaRequest,',
+      '    buildDisplayMediaRequest: buildDisplayMediaRequest',
       '  };',
       '})();',
     ].join('\n'),
@@ -191,6 +195,7 @@ function loadHarness(fetchImpl = async () => jsonResponse({ ok: false }), docume
     URL,
     Headers,
     Response,
+    GameCastWebShareAudioPolicy: audioPolicy,
     GC_SFU,
     console: { log() {}, warn() {}, error() {} },
     clearInterval() {},
@@ -213,6 +218,11 @@ function loadHarness(fetchImpl = async () => jsonResponse({ ok: false }), docume
       },
     },
     navigator: {
+      mediaDevices: {
+        getSupportedConstraints() {
+          return { restrictOwnAudio: true };
+        },
+      },
       sendBeacon() {
         return true;
       },
@@ -552,6 +562,31 @@ test('display capture fallback drops browser-specific constraints once and prese
   assert.equal(calls.length, 1);
 });
 
+test('automatic capture ignores all legacy audio modes and offers the native audio choice', () => {
+  const harness = loadHarness();
+  for (const audioMode of ['off', 'app', 'system', undefined]) {
+    harness.context.localStorage.setItem('screegoSettings', JSON.stringify({ audioMode }));
+    const capture = harness.api.buildDisplayMediaRequest({ video: {}, audio: true });
+    assert.equal(capture.settings.audio, 'both');
+    assert.equal(capture.constraints.systemAudio, 'include');
+    assert.equal(capture.constraints.windowAudio, 'window');
+    assert.equal(capture.constraints.audio.restrictOwnAudio, true);
+    const off = harness.api.buildDisplayMediaRequest({ video: {}, audio: false });
+    assert.equal(off.constraints.audio, false);
+    assert.equal(off.constraints.systemAudio, undefined);
+  }
+});
+
+test('system capture omits own-page filtering when the browser does not support it', () => {
+  const harness = loadHarness();
+  harness.context.localStorage.setItem('screegoSettings', JSON.stringify({ audioMode: 'system' }));
+  harness.context.navigator.mediaDevices.getSupportedConstraints = () => ({});
+
+  const system = harness.api.buildDisplayMediaRequest({ video: {}, audio: true });
+  assert.equal(system.constraints.systemAudio, 'include');
+  assert.equal('restrictOwnAudio' in system.constraints.audio, false);
+});
+
 test('display capture fallback also catches a synchronous browser TypeError', async () => {
   const harness = loadHarness();
   let attempts = 0;
@@ -586,14 +621,14 @@ test('legacy UI injection is absent while runtime media hooks remain', () => {
 test('native share keeps the browser picker inside the user activation window', () => {
   assert.match(injectSource, /if \(nativeUiShare\) \{/);
   assert.match(injectSource, /requestDisplayMediaWithCompatibilityFallback\(nativeBuilt\.constraints, nativeBuilt\.settings\)/);
-  assert.match(injectSource, /return claimWebShare\(\)\.then\(function \(\) \{/);
+  assert.match(injectSource, /return claimWebShare\(nativeBuilt\.settings\.captureAudioOptions\)\.then\(function \(\) \{/);
 });
 
 test('versioned assets load inject before the SFU client without exposing sensitive material', () => {
   const replacement = nginxSource.match(/sub_filter '<\/head>' '([^']+)<\/head>'/);
   assert.ok(replacement);
-  assert.ok(replacement[1].indexOf('/inject.js?v=6.38') >= 0);
-  assert.ok(replacement[1].indexOf('/sfu-client.js?v=1.9') >= 0);
+  assert.ok(replacement[1].indexOf('/inject.js?v=web-audio-v3-20261107') >= 0);
+  assert.ok(replacement[1].indexOf('/sfu-client.js?v=1.11') >= 0);
   assert.ok(replacement[1].indexOf('/inject.js') < replacement[1].indexOf('/sfu-client.js'));
 
   const lowered = injectSource.toLowerCase();
@@ -603,5 +638,5 @@ test('versioned assets load inject before the SFU client without exposing sensit
 test('web deployment keeps device login sessions and disables owner-leave closure', () => {
   assert.match(composeSource, /SCREEGO_SESSION_TIMEOUT_SECONDS:\s*"2592000"/);
   assert.match(composeSource, /SCREEGO_CLOSE_ROOM_WHEN_OWNER_LEAVES:\s*"false"/);
-  assert.match(composeSource, /gamecast-sfu:native-web-ui-v14-20260827/);
+  assert.match(composeSource, /gamecast-sfu:partylan-web-voice-v2-20261106/);
 });

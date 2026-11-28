@@ -21,7 +21,7 @@ test('web share audio policy loads before inject', () => {
 });
 
 test('display capture preferences come from the strict audio policy', () => {
-  assert.match(inject, /GameCastWebShareAudioPolicy\.buildCapturePreferences\(mode\)/);
+  assert.match(inject, /GameCastWebShareAudioPolicy\.buildCapturePreferences\(\s*normalizeCaptureAudioOptions\(options\)\s*\)/);
   assert.match(inject, /windowAudio:\s*preferences\.windowAudio/);
   assert.doesNotMatch(inject, /windowAudio:\s*'system'/);
   assert.doesNotMatch(inject, /windowAudio:\s*'window'/);
@@ -64,13 +64,13 @@ test('video-only fallback remains policy metadata without legacy injected UI', (
   assert.doesNotMatch(inject, /showWebAudioCaptureNotice/);
 });
 
-test('audio mode labels describe window, tab and full-screen scope', () => {
-  assert.match(inject, /label:\s*'窗口\/标签页音频 \(推荐\)'/);
-  assert.match(inject, /共享所选窗口或浏览器标签页的声音/);
-  assert.match(inject, /label:\s*'全屏系统音频'/);
+test('automatic audio capture replaces the obsolete mode menu', () => {
+  assert.ok(inject.includes("audio: 'both'"));
+  assert.ok(!inject.includes('AUDIO_MODES'));
+  assert.ok(!inject.includes('s.audioMode'));
 });
 
 test('changed audio assets use new cache versions', () => {
-  assert.match(nginx, /web-share-audio\.js\?v=2/);
-  assert.match(nginx, /inject\.js\?v=6\.38/);
+  assert.match(nginx, /web-share-audio\.js\?v=web-voice-v2-20261106/);
+  assert.match(nginx, /inject\.js\?v=web-audio-v3-20261107/);
 });

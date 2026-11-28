@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var POLICY_VERSION = 'adaptive-per-peer-v11-buffered-45fps';
+  var POLICY_VERSION = 'adaptive-per-peer-v12-verified-recovery';
   var BASELINE_POLICY_VERSION = 'browser-bwe-baseline-v1';
   var OBSERVATION_MS = 4000;
   var WINDOW_SIZE = 3;
@@ -13,8 +13,8 @@
   var REQUIRED_CONSECUTIVE = 2;
   var DOWNSHIFT_COOLDOWN_MS = 6000;
   var FAST_DOWNSHIFT_SETTLE_MS = 6000;
-  var RECOVERY_STABLE_MS = 12000;
-  var RECOVERY_PROBE_MS = 8000;
+  var RECOVERY_STABLE_MS = 6000;
+  var RECOVERY_PROBE_MS = 4000;
   var STABILITY_LAB_RECOVERY_STABLE_MS = 20000;
   var STABILITY_LAB_RECOVERY_PROBE_MS = 10000;
   var RECOVERY_COOLDOWN_MS = 8000;
@@ -235,6 +235,36 @@
     };
   }
 
+  function evaluateViewerRecoverySample(current, sample) {
+    var state = Object.assign({stalledSince: null, lastActionAt: 0, attempts: 0}, current || {});
+    sample = sample || {};
+    var now = Number(sample.now) || 0;
+    var eligible = sample.valid === true && sample.connected === true &&
+      sample.visible !== false && sample.userPaused !== true;
+    var receiving = Number(sample.framesReceivedDelta) > 0;
+    var decoded = Number(sample.framesDecodedDelta) > 0;
+    var rendered = sample.renderedFramesDelta === null || sample.renderedFramesDelta === undefined ||
+      Number(sample.renderedFramesDelta) > 0;
+    if (!eligible || !receiving) {
+      state.stalledSince = null;
+      return {state: state, action: null};
+    }
+    if (decoded && rendered) {
+      state.stalledSince = null;
+      state.attempts = 0;
+      return {state: state, action: null};
+    }
+    if (state.stalledSince === null) state.stalledSince = now;
+    if (now - state.stalledSince < 6000 ||
+        (state.lastActionAt && now - state.lastActionAt < 10000) || state.attempts >= 2) {
+      return {state: state, action: null};
+    }
+    state.attempts += 1;
+    state.lastActionAt = now;
+    state.stalledSince = now;
+    return {state: state, action: state.attempts === 1 ? 'reset-playback' : 'restart-media'};
+  }
+
   function nextReceiverBufferTarget(value) {
     var current = normalizeReceiverBufferTarget(value);
     for (var index = 0; index < RECEIVER_BUFFER_STEPS_MS.length; index += 1) {
@@ -273,8 +303,10 @@
     var flowDeficit = targetFps > 0 && decodedFps !== null &&
       decodedFps < targetFps * 0.85;
     var stressed = flowDeficit && transportEvidence;
+    var deliveredTargetFps = arrivalFps !== null && arrivalFps >= RECEIVER_ACTIVE_FPS
+      ? Math.min(targetFps || arrivalFps, arrivalFps) : targetFps;
     var healthy = !stressed && lossPercent < 1 && jitterMs < 25 && dropped < 1 && (
-      targetFps <= 0 || decodedFps === null || decodedFps >= targetFps * 0.9
+      deliveredTargetFps <= 0 || decodedFps === null || decodedFps >= deliveredTargetFps * 0.9
     );
     if (stressed) {
       state.stressCount = Math.min(RECEIVER_BUFFER_STRESS_SAMPLES, (state.stressCount || 0) + 1);
@@ -567,10 +599,31 @@
     return capacityForDecisionKbps(sample);
   }
 
+  function requiredRecoveryCapacityKbps(sample) {
+    var floor = nextDegradeFloorKbps(sample);
+    var receiver = assessReceiver(sample);
+    var content = assessContentStress(sample, receiver);
+    if (!receiver.bound || !receiver.healthy ||
+        String(sample.qualityLimitationReason || '').toLowerCase() === 'bandwidth') return floor;
+    // A quiet high-resolution image need not consume the tier's nominal bitrate.
+    // Budget a bounded step using actual video delivery, area and FPS instead.
+    var currentScale = Math.max(1, Number(sample.profileScale) || 1);
+    var nextScale = Math.max(1, Number(sample.nextProfileScale) || currentScale);
+    var fpsRatio = Math.max(1, (Number(sample.nextProfileMaxFramerate) || 30) /
+      Math.max(1, Number(sample.profileMaxFramerate) || 30));
+    var nominalRatio = Math.max(1, (Number(sample.nextNominalKbps) || 1) /
+      Math.max(1, Number(sample.nominalKbps) || 1));
+    var cost = Math.min(4, Math.max(nominalRatio, Math.pow(currentScale / nextScale, 2) * fpsRatio));
+    var actual = Math.max(Number(sample.outboundKbps) || 0, receiver.incomingKbps || 0);
+    return Math.min(floor, Math.max(300, actual * cost * 1.25));
+  }
+
   function isStableSample(sample) {
     var receiver = assessReceiver(sample);
     var content = assessContentStress(sample, receiver);
-    if (!content.demanding) return false;
+    // Low-complexity or already-downscaled content cannot prove a lack of
+    // capacity. Recovery is validated by fresh delivery and clean transport.
+    if (!content.active) return false;
     var pressure = classifyPressure(sample, receiver, content);
     var senderRecovery = sample.recoveryReceiverOptional === true && !receiver.bound &&
       pressure === 'unavailable' &&
@@ -580,7 +633,7 @@
     if (!senderRecovery && receiver.bound && pressure !== 'healthy') return false;
     if (!senderRecovery && sample.receiverBound === false) return false;
     var nominalKbps = Number(sample.nominalKbps) || Number(sample.profileKbps) || 0;
-    var targetFloorKbps = nextDegradeFloorKbps(sample);
+    var targetFloorKbps = requiredRecoveryCapacityKbps(sample);
     var capacityKbps = recoveryCapacityForDecisionKbps(sample);
     return (
       sample.valid &&
@@ -639,6 +692,7 @@
     state.probeReceiverRequired = false;
     state.probeTargetFloorKbps = 0;
     state.probePressure = '';
+    state.probeRequiredCapacityKbps = 0;
   }
 
   function observedCapacityKbps(sample, receiver, content) {
@@ -714,7 +768,7 @@
       : observed;
     state.recoveryHealthySamples = Math.min(1000, (state.recoveryHealthySamples || 0) + 1);
     state.recoveryCapacityAt = sample.now;
-    var target = state.recoveryTargetFloorKbps * RECOVERY_HEADROOM;
+    var target = requiredRecoveryCapacityKbps(sample) * RECOVERY_HEADROOM;
     if (state.recoveryHealthySamples < 2) state.recoveryGateReason = 'warming';
     else if (target > 0 && state.recoveryCapacityKbps < target) state.recoveryGateReason = 'capacity-below-target';
     else state.recoveryGateReason = 'ready';
@@ -943,23 +997,35 @@
         state.status = 'probing';
         return {state: state, decision: null};
       }
+      var probeElapsedMs = sample.now - state.probeStartedAt;
+      var transportClean = transportRecoveryReady(sample) &&
+        Number(sample.lossPercent || 0) < 2 && Number(receiver.lossPercent || 0) < 3 &&
+        Number(receiver.jitterMs || 0) < RECEIVER_JITTER_LIMIT_MS;
+      // Sender/receiver reports straddle an encoding change. Let the pipeline
+      // settle, without treating absent progress under real congestion as clean.
+      if (probeElapsedMs < 3000 && transportClean && !hasExplicitCpuPressure(sample)) {
+        state.status = 'probe-settling';
+        return {state: state, decision: null};
+      }
+      if (pressure === 'unavailable' && receiver.bound && !receiver.impaired &&
+          transportClean && probeElapsedMs < 12000) {
+        state.status = 'probe-settling';
+        return {state: state, decision: null};
+      }
       state.probeValidCount += 1;
       var probePressure = state.probePressure || 'network';
       var probeTargetFloorKbps = Number(state.probeTargetFloorKbps) ||
         currentDegradeFloorKbps(sample);
-      var currentFloorKbps = currentDegradeFloorKbps(sample);
-      var currentFloorSustained = state.level >= state.maxLevel || currentFloorKbps <= 0 ||
-        Number(sample.safeCapacityKbps) >= currentFloorKbps * CAPACITY_PRESSURE_RATIO;
       var senderProbeRecovery = state.probeReceiverRequired === false &&
         sample.recoveryReceiverOptional === true && !receiver.bound &&
         pressure === 'unavailable' &&
         Number(sample.senderSentFps || sample.senderEncodedFps || 0) >=
           Math.max(RECEIVER_ACTIVE_FPS, Number(sample.profileMaxFramerate || 0) * 0.75);
-      var probeCapacitySufficient = content.demanding && (pressure === 'healthy' || senderProbeRecovery) &&
+      var probeCapacitySufficient = content.active && (pressure === 'healthy' || senderProbeRecovery) &&
         transportRecoveryReady(sample) &&
-        currentFloorSustained &&
         probeTargetFloorKbps > 0 &&
-        recoveryCapacityForDecisionKbps(sample) >= probeTargetFloorKbps * RECOVERY_HEADROOM;
+        recoveryCapacityForDecisionKbps(sample) >=
+          (Number(state.probeRequiredCapacityKbps) || probeTargetFloorKbps) * RECOVERY_HEADROOM;
       if (!probeCapacitySufficient) state.probeBadCount += 1;
       else state.probeImprovedCount += 1;
       if (state.probeBadCount >= 2) {
@@ -967,6 +1033,10 @@
       }
       if (sample.now >= state.probeUntil) {
         if (state.probeValidCount < 2 || state.probeImprovedCount < 2) {
+          if (state.probeBadCount < 2 && probeElapsedMs < 12000) {
+            state.status = 'probe-settling';
+            return {state: state, decision: null};
+          }
           return rollbackProbe(state, sample);
         }
         var committedFromLevel = state.probeFromLevel;
@@ -991,6 +1061,8 @@
         state.probeFailureCount = 0;
         state.recoveryHealthySamples = 0;
         state.recoveryGateReason = 'probe-committed';
+        state.lastTransitionAt = sample.now;
+        state.transitionReason = 'recovered';
         state.lastDecision = commitDecision;
         clearProbe(state);
         return {state: state, decision: commitDecision};
@@ -1093,6 +1165,7 @@
         state.probeBaselineIncomingKbps = receiver.bound ? receiver.incomingKbps : 0;
         state.probeReceiverRequired = receiver.bound;
         state.probeTargetFloorKbps = nextDegradeFloorKbps(sample);
+        state.probeRequiredCapacityKbps = requiredRecoveryCapacityKbps(sample);
         state.probePressure = state.lastDownshiftPressure || 'network';
         state.level = probedLevel;
         state.status = 'probing';
@@ -1387,6 +1460,7 @@
     createAdaptiveState: createAdaptiveState,
     createReceiverBufferState: createReceiverBufferState,
     evaluateReceiverBufferSample: evaluateReceiverBufferSample,
+    evaluateViewerRecoverySample: evaluateViewerRecoverySample,
     pauseAdaptiveState: pauseAdaptiveState,
     evaluateAdaptiveSample: evaluateAdaptiveSample,
     computeEncodingProfile: computeEncodingProfile,

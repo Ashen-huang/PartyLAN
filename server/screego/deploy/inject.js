@@ -91,21 +91,6 @@
   var trackedPeerCounter = 0;
   var statsFetchRequestSeq = 0;
 
-  var AUDIO_MODES = {
-    app: {
-      label: '窗口/标签页音频 (推荐)',
-      desc: '共享所选窗口或浏览器标签页的声音；浏览器未提供音轨时将仅共享画面。'
-    },
-    off: {
-      label: '不共享音频',
-      desc: '只共享画面，最适合一边语音通话一边演示，完全避免回声。'
-    },
-    system: {
-      label: '全屏系统音频',
-      desc: '仅在选择整个屏幕时共享系统声音；标签页和普通窗口会自动静音。'
-    }
-  };
-
   var SERVER_PROFILE = {
     cores: 2,
     ramGB: 2,
@@ -164,7 +149,7 @@
       res: normalizeResolutionKey(s.resolution || '1280x720'),
       fps: normalizeFramerateValue(s.framerate || 30),
       qm: s.qualityMode || 'balanced',
-      audio: AUDIO_MODES[s.audioMode] ? s.audioMode : 'off'
+      audio: 'both'
     };
   }
   function maxBitrate() { return 50000000; }
@@ -182,7 +167,7 @@
       return GameCastWebShareAudioPolicy.normalizeCaptureOptions(value);
     }
     if (typeof value === 'string') {
-      return { windowAudioEnabled: value === 'app', systemAudioEnabled: value === 'system' };
+      return { windowAudioEnabled: value === 'app' || value === 'both', systemAudioEnabled: value === 'system' || value === 'both' };
     }
     value = value && typeof value === 'object' ? value : {};
     return {
@@ -1658,6 +1643,9 @@
           ? nextAdaptiveProfile.degradeFloorBitrate / 1000
           : computeTargetBitrate() / 1000,
         profileMaxFramerate: adaptiveProfile ? adaptiveProfile.maxFramerate : (extCfg().fps || 30),
+        profileScale: adaptiveProfile ? adaptiveProfile.scaleResolutionDownBy : 1,
+        nextProfileScale: nextAdaptiveProfile ? nextAdaptiveProfile.scaleResolutionDownBy : 1,
+        nextProfileMaxFramerate: nextAdaptiveProfile ? nextAdaptiveProfile.maxFramerate : (extCfg().fps || 30),
         maxLevel: adaptiveProfile ? adaptiveProfile.maxLevel : 5,
         levelDegradeFloorsKbps: adaptiveFloorsKbps,
         receiverBound: !!receiverQuality,
@@ -1796,12 +1784,21 @@
         pc._gcAdaptivePendingDecision = adaptiveDecision;
         applyAdaptiveProfile(pc, adaptiveDecision);
       } else if (
-        Number(adaptiveState.softProtectionKbps || 0) !== previousSoftProtectionKbps ||
-        /^soft-/.test(String(adaptiveState.transitionReason || ''))
+        Number(adaptiveState.softProtectionKbps || 0) !== previousSoftProtectionKbps
       ) {
         applyAdaptiveProfile(pc, 'soft:' + (adaptiveState.transitionReason || 'protect'));
       } else if (pathChanged) {
         applyAdaptiveProfile(pc, 'path:' + previousAdaptivePath + '->' + adaptiveSample.path);
+      } else if (!pc._gcParameterUpdatePromise && (pc._gcParameterApplyRetries || 0) < 3) {
+        var expectedProfile = computePeerAdaptiveProfile(pc);
+        var expectedKey = expectedProfile && [expectedProfile.level, expectedProfile.maxBitrate,
+          expectedProfile.maxFramerate, expectedProfile.scaleResolutionDownBy,
+          Number(adaptiveState.softProtectionKbps || 0)].join(':');
+        if (expectedKey && expectedKey !== pc._gcAppliedProfileKey &&
+            now - (pc._gcParameterRetryAt || 0) >= 5000) {
+          pc._gcParameterRetryAt = now;
+          applyAdaptiveProfile(pc, 'verify-profile');
+        }
       }
     }).catch(function () {}).finally(function () {
       pc._gcAdaptiveFetchPromise = null;
@@ -2402,10 +2399,32 @@
     });
   }
 
+  function applySfuViewerOutput(video) {
+    if (!video || typeof video.setSinkId !== 'function') return;
+    var device = loadCfg().audioOutputDeviceId || '';
+    if (video._gcRequestedSink === device) return;
+    video._gcRequestedSink = device;
+    video._gcSinkOperation = Promise.resolve(video._gcSinkOperation).catch(function () {}).then(function () {
+      return video.setSinkId(device).catch(function () {
+        if (video._gcRequestedSink !== device) return;
+        video._gcRequestedSink = null;
+        window.dispatchEvent(new CustomEvent('partylan:share-notice', { detail: {
+          message: '共享声音输出切换失败，已尝试恢复系统默认设备'
+        }}));
+        return video.setSinkId('').catch(function () {});
+      });
+    });
+  }
+
+  window.addEventListener('partylan:settings-updated', function () {
+    applySfuViewerOutput(document.getElementById('gc-sfu-viewer-video'));
+  });
+
   function ensureSfuViewer() {
     var shell = document.getElementById('gc-sfu-viewer-shell');
     var video = document.getElementById('gc-sfu-viewer-video');
     if (shell && video) {
+      applySfuViewerOutput(video);
       installSfuViewerAudioRecovery(video);
       installSfuViewerRecoveryHandlers(video);
       return { shell: shell, video: video };
@@ -2418,6 +2437,7 @@
     video = document.createElement('video');
     video.id = 'gc-sfu-viewer-video';
     video.autoplay = true;
+    applySfuViewerOutput(video);
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
@@ -2690,6 +2710,16 @@
     audio.autoGainControl = false;
     audio.noiseSuppression = false;
     audio.googAutoGainControl = false;
+    var supportedAudioConstraints = {};
+    try {
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices &&
+          typeof navigator.mediaDevices.getSupportedConstraints === 'function') {
+        supportedAudioConstraints = navigator.mediaDevices.getSupportedConstraints() || {};
+      }
+    } catch (e) {}
+    if (options.systemAudioEnabled && supportedAudioConstraints.restrictOwnAudio === true) {
+      audio.restrictOwnAudio = true;
+    }
     // Match the formal endpoint. The local preview element is muted by the
     // React room, while the original captured track remains available to peers.
     audio.suppressLocalAudioPlayback = false;
@@ -3103,7 +3133,22 @@
     window.RTCPeerConnection = P;
   }
 
+  // Serial execution reads the latest profile when it runs. Older asynchronous
+  // setParameters calls must not overwrite a newer recovery tier.
   function applyBitrate(pc) {
+    if (!pc || pc.connectionState === 'closed') return Promise.resolve(false);
+    var previous = pc._gcParameterUpdatePromise || Promise.resolve();
+    var pending = previous.catch(function () {}).then(function () {
+      if (pc.connectionState === 'closed') return false;
+      return applyBitrateNow(pc);
+    });
+    pc._gcParameterUpdatePromise = pending;
+    return pending.finally(function () {
+      if (pc._gcParameterUpdatePromise === pending) pc._gcParameterUpdatePromise = null;
+    });
+  }
+
+  function applyBitrateNow(pc) {
     if (browserBWEBaselineEnabled()) return Promise.resolve(false);
     if (
       pc === getSfuPeerConnection() && getSfuRole() === 'host' &&
@@ -3173,8 +3218,21 @@
               sender.track.contentHint = getContentHint(c.qm);
             }
           } catch (e2) {}
-          updates.push(sender.setParameters(p).catch(function (error) {
-            console.warn('[GameCast] 逐观众编码参数应用失败:', error && error.name || 'Error');
+          updates.push(sender.setParameters(p).then(function () {
+            pc._gcAppliedProfileKey = [profile.level, profile.maxBitrate, profile.maxFramerate,
+              profile.scaleResolutionDownBy, softProtectionKbps].join(':');
+            pc._gcParameterApplyError = '';
+            pc._gcParameterApplyRetries = 0;
+            var actual = sender.getParameters().encodings || [];
+            pc._gcAppliedVideoEncodings = actual.map(function (encoding) {
+              return {maxBitrate: encoding.maxBitrate, maxFramerate: encoding.maxFramerate,
+                scaleResolutionDownBy: encoding.scaleResolutionDownBy};
+            });
+            return true;
+          }).catch(function (error) {
+            pc._gcParameterApplyError = error && error.name || 'Error';
+            pc._gcParameterApplyRetries = (pc._gcParameterApplyRetries || 0) + 1;
+            console.warn('[GameCast] 逐观众编码参数应用失败:', pc._gcParameterApplyError);
             return false;
           }));
         } catch (e) {}
@@ -3391,6 +3449,55 @@
     state.controlMethod = method;
     pc._gcReceiverBufferState = state;
     return state;
+  }
+
+  function recoverViewerPlayback(pc, mode, sample, now) {
+    if (!sample || !sample.valid || (mode !== 'native-viewer' && mode !== 'sfu-viewer') ||
+        typeof GameCastWebRTCAdaptive === 'undefined' ||
+        typeof GameCastWebRTCAdaptive.evaluateViewerRecoverySample !== 'function') return;
+    var tracks = [];
+    try { tracks = pc.getReceivers().map(function (r) { return r.track; }).filter(function (t) {
+      return t && t.kind === 'video' && t.readyState !== 'ended';
+    }); } catch (error) { return; }
+    if (!tracks.length) return;
+    var videos = Array.prototype.slice.call(document.querySelectorAll('video'));
+    var video = videos.find(function (element) {
+      if (!hasLiveViewerVideo(element)) return false;
+      return element.srcObject.getVideoTracks().some(function (track) {
+        return tracks.some(function (received) { return received.id === track.id; });
+      });
+    });
+    if (!video) return;
+    var rendered = null;
+    try { rendered = video.getVideoPlaybackQuality().totalVideoFrames; } catch (error) {}
+    var sameVideo = pc._gcViewerRecoveryVideo === video && pc._gcViewerRecoveryStream === video.srcObject;
+    var delta = sameVideo && rendered !== null && pc._gcViewerRecoveryFrames !== null
+      ? Math.max(0, rendered - Number(pc._gcViewerRecoveryFrames || 0)) : null;
+    pc._gcViewerRecoveryFrames = rendered;
+    pc._gcViewerRecoveryVideo = video;
+    pc._gcViewerRecoveryStream = video.srcObject;
+    var evaluation = GameCastWebRTCAdaptive.evaluateViewerRecoverySample(pc._gcViewerRecoveryState, {
+      now: now, valid: true, connected: pc.connectionState === 'connected',
+      visible: document.visibilityState !== 'hidden', userPaused: video.controls && video.paused,
+      framesReceivedDelta: sample.framesReceivedDelta, framesDecodedDelta: sample.framesDecodedDelta,
+      renderedFramesDelta: delta
+    });
+    pc._gcViewerRecoveryState = evaluation.state;
+    if (!evaluation.action) return;
+    pc._gcViewerRecoveryAction = evaluation.action;
+    pc._gcViewerRecoveryActionAt = now;
+    console.log('[GameCast] 观看恢复:', evaluation.action);
+    if (evaluation.action === 'reset-playback') {
+      var stream = video.srcObject;
+      try {
+        video.srcObject = null; video.srcObject = stream;
+        var playback = video.play(); if (playback && playback.catch) playback.catch(function () {});
+      } catch (error) {}
+    } else if (mode === 'native-viewer') {
+      requestPeerIceRecovery(pc, mode, 'protect_and_restart_ice');
+    } else if (sfuConnection && typeof sfuConnection.notifyViewerMediaStall === 'function') {
+      sfuConnection.notifyViewerMediaStall('decoded-frame-stall');
+    }
   }
 
   function updateReceiverBufferState(pc, diagnosticSample) {
@@ -3667,6 +3774,7 @@
       pc._prevRecvBytes = bytesRecvTotal;
       pc._prevTime = now;
 
+      recoverViewerPlayback(pc, mode, diagnosticSample, now);
       var receiverBuffer = null;
       if (mode === 'native-viewer') {
         receiverBuffer = updateReceiverBufferState(pc, diagnosticSample);
@@ -3919,6 +4027,10 @@
           reportPayload.outboundLayers = diagnosticSample.outboundLayers || [];
           reportPayload.inboundLayers = diagnosticSample.inboundLayers || [];
         }
+        reportPayload.viewerRecoveryAction = pc._gcViewerRecoveryAction || '';
+        reportPayload.viewerRecoveryActionAt = pc._gcViewerRecoveryActionAt || 0;
+        reportPayload.parameterApplyError = pc._gcParameterApplyError || '';
+        reportPayload.appliedVideoEncodings = pc._gcAppliedVideoEncodings || [];
         if (qualityState) {
           reportPayload.qualityStatus = qualityState.status;
           reportPayload.shadowAction = qualityState.action || '';

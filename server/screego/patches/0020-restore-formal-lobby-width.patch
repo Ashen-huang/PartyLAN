@@ -1,0 +1,22 @@
+--- a/ui/src/RoomManage.tsx
++++ b/ui/src/RoomManage.tsx
+@@ -126,7 +126,7 @@
+             component="main"
+             elevation={3}
+             sx={{
+-                width: 'min(100%, 720px)',
++                width: 'min(100%, 440px)',
+                 overflow: 'hidden',
+                 borderColor: 'rgba(44, 226, 196, .72)',
+                 backgroundColor: 'rgba(239, 252, 255, .95)',
+--- a/ui/src/Room.native-ui.test.mjs
++++ b/ui/src/Room.native-ui.test.mjs
+@@ -92,7 +92,7 @@
+     assert.match(manageSource, /aria-label="用户名显示"/);
+     assert.match(manageSource, /useSettings/);
+     assert.match(manageSource, /maxLength: 64/);
+-    assert.match(manageSource, /width: 'min\(100%, 720px\)'/);
++    assert.match(manageSource, /width: 'min\(100%, 440px\)'/);
+     assert.match(manageSource, /sx=\{\{minHeight: 48/);
+     assert.match(manageSource, /minHeight: 56/);
+     assert.match(manageSource, /可加入房间/);

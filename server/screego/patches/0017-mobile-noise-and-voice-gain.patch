@@ -1,0 +1,548 @@
+diff --git a/ui/src/settings.ts b/ui/src/settings.ts
+--- a/ui/src/settings.ts
++++ b/ui/src/settings.ts
+@@ -1,4 +1,5 @@
+ import React from 'react';
++import {NoiseSuppressionMode, voiceGainPercent} from './voice/AudioProcessing';
+ export const CodecBestQuality: PreferredCodec = {mimeType: 'BEST_QUALITY'};
+ export const CodecDefault: PreferredCodec = {mimeType: 'DEFAULT'};
+ 
+@@ -42,6 +43,8 @@
+     audioInputDeviceId?: string;
+     audioOutputDeviceId?: string;
+     noiseSuppression?: boolean;
++    noiseSuppressionMode?: NoiseSuppressionMode;
++    microphoneGain?: number;
+ }
+ export interface PreferredCodec {
+     mimeType: string;
+@@ -66,6 +69,8 @@
+         audioInputDeviceId: '',
+         audioOutputDeviceId: '',
+         noiseSuppression: true,
++        noiseSuppressionMode: 'auto',
++        microphoneGain: 100,
+     };
+ 
+     if (settings && typeof settings === 'object') {
+@@ -76,6 +81,8 @@
+             audioInputDeviceId: typeof settings.audioInputDeviceId === 'string' ? settings.audioInputDeviceId : '',
+             audioOutputDeviceId: typeof settings.audioOutputDeviceId === 'string' ? settings.audioOutputDeviceId : '',
+             noiseSuppression: settings.noiseSuppression !== false,
++            noiseSuppressionMode: settings.noiseSuppressionMode === 'browser' || settings.noiseSuppressionMode === 'rnnoise' ? settings.noiseSuppressionMode : 'auto',
++            microphoneGain: voiceGainPercent(settings.microphoneGain),
+             displayMode:
+                 Object.values(VideoDisplayMode).find((mode) => mode === settings.displayMode) ??
+                 defaults.displayMode,
+diff --git a/ui/src/voice/AudioProcessing.test.mjs b/ui/src/voice/AudioProcessing.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/ui/src/voice/AudioProcessing.test.mjs
+@@ -0,0 +1,26 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import {effectiveNoiseSuppression, voiceGainPercent} from './AudioProcessing.ts';
++
++for (const [name, environment, expected] of [
++    ['Windows desktop', {userAgent: 'Windows NT 10.0', maxTouchPoints: 0}, 'rnnoise'],
++    ['touch desktop', {userAgent: 'Windows NT 10.0', maxTouchPoints: 10}, 'rnnoise'],
++    ['Android', {userAgent: 'Mozilla Android 14 Mobile'}, 'browser'],
++    ['iPhone', {userAgent: 'Mozilla iPhone CPU iPhone OS 18'}, 'browser'],
++    ['iPad desktop UA', {userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5}, 'browser'],
++    ['mobile client hint', {userAgent: 'unknown', userAgentData: {mobile: true}}, 'browser'],
++]) test(name + ' auto noise policy', () => assert.equal(effectiveNoiseSuppression({}, environment), expected));
++
++test('manual mode overrides auto; disabled wins over every mode', () => {
++    const mobile = {userAgent: 'Android Mobile'};
++    assert.equal(effectiveNoiseSuppression({noiseSuppressionMode: 'rnnoise'}, mobile), 'rnnoise');
++    assert.equal(effectiveNoiseSuppression({noiseSuppressionMode: 'browser'}, {userAgent: 'Windows'}), 'browser');
++    for (const noiseSuppressionMode of ['auto', 'browser', 'rnnoise'])
++        assert.equal(effectiveNoiseSuppression({noiseSuppression: false, noiseSuppressionMode}, mobile), 'off');
++});
++
++test('gain defaults and bounds are safe for persisted and runtime inputs', () => {
++    for (const value of [undefined, null, '300', NaN, Infinity, -Infinity, {}]) assert.equal(voiceGainPercent(value), 100);
++    assert.equal(voiceGainPercent(-10), 0); assert.equal(voiceGainPercent(500), 300);
++    for (const value of [0, 35, 100, 180, 300]) assert.equal(voiceGainPercent(value), value);
++});
+diff --git a/ui/src/voice/AudioProcessing.ts b/ui/src/voice/AudioProcessing.ts
+new file mode 100644
+--- /dev/null
++++ b/ui/src/voice/AudioProcessing.ts
+@@ -0,0 +1,49 @@
++export type NoiseSuppressionMode = 'auto' | 'browser' | 'rnnoise';
++export type EffectiveNoiseSuppression = 'off' | 'browser' | 'rnnoise';
++
++interface AudioEnvironment {
++    userAgent?: string;
++    platform?: string;
++    maxTouchPoints?: number;
++    userAgentData?: {mobile?: boolean};
++}
++
++export const voiceGainPercent = (value: unknown): number =>
++    typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(300, value)) : 100;
++
++export const effectiveNoiseSuppression = (
++    settings: {noiseSuppression?: boolean; noiseSuppressionMode?: NoiseSuppressionMode},
++    environment: AudioEnvironment = navigator
++): EffectiveNoiseSuppression => {
++    if (settings.noiseSuppression === false) return 'off';
++    if (settings.noiseSuppressionMode === 'browser' || settings.noiseSuppressionMode === 'rnnoise') return settings.noiseSuppressionMode;
++    // Device identity, not viewport width: a narrow desktop window is still a desktop.
++    const mobile = environment.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(environment.userAgent || '') ||
++        (environment.platform === 'MacIntel' && (environment.maxTouchPoints || 0) > 1);
++    return mobile ? 'browser' : 'rnnoise';
++};
++
++// A native soft peak limiter: linear for quiet signals, smoothly compressed above 0.8.
++// Unlike DynamicsCompressorNode it adds no automatic makeup gain at 100%.
++const peakCurve = new Float32Array(32769);
++for (let i = 0; i < peakCurve.length; ++i) {
++    const value = (i / (peakCurve.length - 1) * 2 - 1) * 3;
++    const magnitude = Math.abs(value);
++    peakCurve[i] = Math.sign(value) * (magnitude <= 0.8 ? magnitude : 0.8 + 0.18 * (1 - Math.exp(-(magnitude - 0.8) / 0.18)));
++}
++
++export const createVoiceGain = (context: BaseAudioContext, percent: number) => {
++    const input = context.createGain();
++    input.gain.value = voiceGainPercent(percent) / 100;
++    const headroom = context.createGain(); headroom.gain.value = 1 / 3;
++    const limiter = context.createWaveShaper(); limiter.curve = peakCurve;
++    // Map the full 0–3× input into the curve's -1…1 domain without hard clipping.
++    input.connect(headroom); headroom.connect(limiter);
++    return {
++        input, output: limiter,
++        setGain(value: number) {
++            input.gain.setTargetAtTime(voiceGainPercent(value) / 100, context.currentTime, 0.015);
++        },
++        close() { input.disconnect(); headroom.disconnect(); limiter.disconnect(); },
++    };
++};
+diff --git a/ui/src/voice/MicrophoneCapture.ts b/ui/src/voice/MicrophoneCapture.ts
+--- a/ui/src/voice/MicrophoneCapture.ts
++++ b/ui/src/voice/MicrophoneCapture.ts
+@@ -1,4 +1,5 @@
+ import {Settings} from '../settings';
++import {createVoiceGain, effectiveNoiseSuppression, voiceGainPercent} from './AudioProcessing';
+ import {createRnnoiseProcessor, withAudioTimeout} from './RnnoiseProcessor';
+ 
+ export interface MicrophoneCapture {
+@@ -6,15 +7,15 @@
+     rawTrack: MediaStreamTrack;
+     analyser?: AnalyserNode;
+     warning: string;
++    setGain(percent: number): boolean;
+     close(): void;
+ }
+ 
+-// Each microphone owns its stream and worklet. Shared audio never enters here.
++// Only microphone audio enters this pipeline. Screen-share audio remains independent.
+ export const captureMicrophone = async (settings: Settings, current: () => boolean, report: (message: string) => void): Promise<MicrophoneCapture> => {
+-    const enabled = settings.noiseSuppression !== false;
+-    const audio: MediaTrackConstraints = {
+-        channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: true,
+-    };
++    const mode = effectiveNoiseSuppression(settings);
++    const percent = voiceGainPercent(settings.microphoneGain);
++    const audio: MediaTrackConstraints = {channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: true};
+     if (settings.audioInputDeviceId) audio.deviceId = {exact: settings.audioInputDeviceId};
+     const browserCapture = async () => {
+         try {
+@@ -24,83 +25,89 @@
+             return navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression: true}, video: false});
+         }
+     };
+-    let stream = await navigator.mediaDevices.getUserMedia({audio, video: false});
++    let stream = mode === 'browser' ? await browserCapture() : await navigator.mediaDevices.getUserMedia({audio, video: false});
+     let context: AudioContext | undefined;
+     let processor: Awaited<ReturnType<typeof createRnnoiseProcessor>> | undefined;
++    let gain: ReturnType<typeof createVoiceGain> | undefined;
++    let source: MediaStreamAudioSourceNode | undefined;
+     let destination: MediaStreamAudioDestinationNode | undefined;
+     let closed = false;
++    const disposeProcessing = () => {
++        source?.disconnect(); source = undefined;
++        if (processor) { processor.onprocessorerror = null; processor.destroy(); processor.disconnect(); processor = undefined; }
++        gain?.close(); gain = undefined;
++        destination?.stream.getTracks().forEach(track => { track.onended = null; track.stop(); }); destination = undefined;
++        if (context && context.state !== 'closed') void context.close().catch(() => undefined);
++        context = undefined;
++    };
+     const close = () => {
+         closed = true;
+         stream.getTracks().forEach(track => { track.onended = null; track.stop(); });
+-        destination?.stream.getTracks().forEach(track => { track.onended = null; track.stop(); });
+-        if (processor) { processor.onprocessorerror = null; processor.destroy(); processor.disconnect(); }
+-        if (context && context.state !== 'closed') void context.close().catch(() => undefined);
++        disposeProcessing();
+     };
+     const check = () => { if (!current()) throw new DOMException('Microphone request cancelled', 'AbortError'); };
++    const nativeWarning = () => stream.getAudioTracks()[0]?.getSettings().noiseSuppression === false
++        ? '当前浏览器未启用原生降噪' : '';
+     try {
+         check();
+         let rawTrack = stream.getAudioTracks()[0];
+         if (!rawTrack || rawTrack.readyState !== 'live') throw new Error('No microphone track');
+         let track = rawTrack;
+         let analyser: AnalyserNode | undefined;
+-        let warning = '';
+-        try {
+-            context = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'});
+-            await withAudioTimeout(context.resume());
+-            check();
+-            let source = context.createMediaStreamSource(stream);
+-            analyser = context.createAnalyser();
+-            analyser.fftSize = 256;
+-            if (enabled) {
+-                try {
+-                    processor = await createRnnoiseProcessor(context);
+-                    check();
++        let warning = mode === 'browser' ? nativeWarning() : '';
++        // Mobile auto/native at 100% publishes the browser track directly, with no WASM or Web Audio dependency.
++        if (mode === 'rnnoise' || percent !== 100) {
++            try {
++                context = new AudioContext(mode === 'rnnoise' ? {sampleRate: 48000, latencyHint: 'interactive'} : {latencyHint: 'interactive'});
++                await withAudioTimeout(context.resume()); check();
++                if (context.state !== 'running') throw new Error('Audio processing is suspended');
++                source = context.createMediaStreamSource(stream);
++                if (mode === 'rnnoise') {
++                    try {
++                        processor = await createRnnoiseProcessor(context); check();
++                    } catch (error) {
++                        check(); console.warn('RNNoise initialization failed', error);
++                        if (processor) { processor.destroy(); processor.disconnect(); processor = undefined; }
++                        // Re-capture: changing DSP constraints on a shared existing source is unreliable.
++                        const replacement = await browserCapture();
++                        stream.getTracks().forEach(track => track.stop()); stream = replacement; check();
++                        rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
++                        source.disconnect(); source = context.createMediaStreamSource(stream);
++                        warning = nativeWarning() || 'AI降噪暂不可用，已使用浏览器降噪';
++                    }
++                }
++                if (processor || percent !== 100) {
++                    gain = createVoiceGain(context, percent);
+                     destination = context.createMediaStreamDestination();
+-                    source.connect(processor);
+-                    processor.connect(destination);
+-                    processor.connect(analyser);
++                    analyser = context.createAnalyser(); analyser.fftSize = 256;
++                    source.connect(processor || gain.input);
++                    processor?.connect(gain.input);
++                    gain.output.connect(destination); gain.output.connect(analyser);
+                     track = destination.stream.getAudioTracks()[0];
+-                    processor.onprocessorerror = () => {
++                    if (processor) processor.onprocessorerror = () => {
+                         if (closed) return;
+-                        processor?.disconnect(); source.disconnect();
+-                        source.connect(destination!); source.connect(analyser!);
++                        processor?.disconnect(); source?.disconnect(); source?.connect(gain!.input);
+                         void rawTrack.applyConstraints({noiseSuppression: {exact: true}}).then(
+-                            () => report('AI降噪暂不可用，已切换为浏览器降噪'),
+-                            () => report('AI降噪暂不可用，当前浏览器未启用降噪')
++                            () => { if (!closed) report(rawTrack.getSettings().noiseSuppression === false ? 'AI降噪暂不可用，当前浏览器未启用降噪' : 'AI降噪暂不可用，已切换为浏览器降噪'); },
++                            () => { if (!closed) report('AI降噪暂不可用，当前浏览器未启用降噪'); }
+                         );
+                     };
+-                } catch (error) {
+-                    console.warn('RNNoise initialization failed', error);
+-                    check();
+-                    // Keep the microphone usable if WASM or AudioWorklet is unavailable.
+-                    if (processor) { processor.destroy(); processor.disconnect(); processor = undefined; }
+-                    destination?.stream.getTracks().forEach(track => track.stop());
+-                    destination = undefined; source.disconnect();
+-                    // Browser DSP changes are not reliable on an existing shared capture source.
++                } else disposeProcessing();
++            } catch {
++                check(); disposeProcessing(); analyser = undefined; track = rawTrack;
++                if (mode === 'rnnoise') {
+                     const replacement = await browserCapture();
+-                    stream.getTracks().forEach(track => track.stop()); stream = replacement;
++                    stream.getTracks().forEach(track => track.stop()); stream = replacement; check();
+                     rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
+-                    source = context.createMediaStreamSource(stream); source.connect(analyser);
+-                    warning = rawTrack.getSettings().noiseSuppression === false
+-                        ? 'AI降噪暂不可用，当前浏览器未启用降噪' : 'AI降噪暂不可用，已使用浏览器降噪';
++                    warning = nativeWarning() || 'AI降噪暂不可用，已使用浏览器降噪';
+                 }
+-            } else source.connect(analyser);
+-        } catch {
+-            check();
+-            if (processor) { processor.destroy(); processor.disconnect(); processor = undefined; }
+-            destination?.stream.getTracks().forEach(track => track.stop());
+-            destination = undefined;
+-            if (context && context.state !== 'closed') void context.close().catch(() => undefined);
+-            context = undefined; analyser = undefined; track = rawTrack;
+-            if (enabled) {
+-                const replacement = await browserCapture();
+-                stream.getTracks().forEach(track => track.stop()); stream = replacement;
+-                rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
+-                warning = rawTrack.getSettings().noiseSuppression === false
+-                        ? 'AI降噪暂不可用，当前浏览器未启用降噪' : 'AI降噪暂不可用，已使用浏览器降噪';
++                if (percent !== 100) warning = [warning, '麦克风增幅暂不可用，当前使用原始音量'].filter(Boolean).join('；');
+             }
+         }
+         check();
+-        return {track, rawTrack, analyser, warning, close};
++        return {track, rawTrack, analyser, warning, close, setGain(value) {
++            if (gain) { gain.setGain(value); return true; }
++            return voiceGainPercent(value) === 100;
++        }};
+     } catch (error) { close(); throw error; }
+ };
+diff --git a/ui/src/voice/RoomVoice.tsx b/ui/src/voice/RoomVoice.tsx
+--- a/ui/src/voice/RoomVoice.tsx
++++ b/ui/src/voice/RoomVoice.tsx
+@@ -135,8 +135,20 @@
+         <FormControlLabel
+             control={<Switch checked={settings.noiseSuppression !== false}
+                 onChange={(_, checked) => updateSettings({noiseSuppression: checked})} />}
+-            label="AI 麦克风降噪（RNNoise）"
++            label="麦克风降噪"
+         />
++        <TextField select fullWidth id="partylan-noise-mode" label="降噪模式" value={settings.noiseSuppressionMode ?? 'auto'}
++            disabled={settings.noiseSuppression === false}
++            helperText="自动：手机使用浏览器降噪，电脑使用 RNNoise"
++            onChange={event => updateSettings({noiseSuppressionMode: event.target.value as Settings['noiseSuppressionMode']})}>
++            <MenuItem value="auto">自动（推荐）</MenuItem>
++            <MenuItem value="browser">浏览器原生（轻量）</MenuItem>
++            <MenuItem value="rnnoise">RNNoise（AI）</MenuItem>
++        </TextField>
++        <Typography>麦克风音量 · {settings.microphoneGain ?? 100}%</Typography>
++        <Slider aria-label="麦克风音量" value={settings.microphoneGain ?? 100} min={0} max={300} valueLabelDisplay="auto"
++            marks={[{value: 100, label: '100%'}]}
++            onChange={(_, value) => updateSettings({microphoneGain: value as number})} />
+         {deviceError && <Alert severity="warning">{deviceError}</Alert>}
+         <Typography>收听音量 · {state.volume}%</Typography>
+         <Slider aria-label="语音收听音量" value={state.volume} min={0} max={100} valueLabelDisplay="auto"
+@@ -161,7 +173,7 @@
+             {member.stateKnown && member.muted ? '已闭麦' : speaking ? '正在说话' : '语音在线'}{member.deafened ? ' · 停止收听' : ''}
+         </Typography>
+         {!self && <Stack direction="row" spacing={1} sx={{alignItems: 'center', px: 0.5}}>
+-            <Slider size="small" aria-label={`${name}的语音音量`} min={0} max={100} value={volume} valueLabelDisplay="auto"
++            <Slider size="small" aria-label={`${name}的语音音量`} min={0} max={300} value={volume} valueLabelDisplay="auto"
+                 onChange={(_, value) => session.current?.setParticipantVolume(participantId, value as number)} />
+             <Typography variant="caption" sx={{minWidth: 32, textAlign: 'right'}}>{volume}%</Typography>
+         </Stack>}
+diff --git a/ui/src/voice/VoicePlayback.ts b/ui/src/voice/VoicePlayback.ts
+new file mode 100644
+--- /dev/null
++++ b/ui/src/voice/VoicePlayback.ts
+@@ -0,0 +1,96 @@
++import {createVoiceGain} from './AudioProcessing';
++import {withAudioTimeout} from './RnnoiseProcessor';
++
++interface ReceiverAudio {
++    element: HTMLAudioElement;
++    stream: MediaStream;
++    factor: number;
++    graph?: {gain: ReturnType<typeof createVoiceGain>; source: MediaStreamAudioSourceNode; destination: MediaStreamAudioDestinationNode};
++    pending?: Promise<void>;
++}
++
++// Boost only remote microphone tracks. The existing audio element still owns sink selection and deafen.
++export class VoicePlayback {
++    private entries = new Map<string, ReceiverAudio>();
++    private context?: AudioContext;
++    constructor(private blocked: (message: string) => void) {}
++
++    attach(id: string, element: HTMLAudioElement, stream: MediaStream) {
++        this.remove(id);
++        this.entries.set(id, {element, stream, factor: 0});
++    }
++    private play(entry: ReceiverAudio) {
++        void entry.element.play().catch(() => {
++            if ([...this.entries.values()].includes(entry)) this.blocked('请点击播放语音以恢复收听');
++        });
++    }
++    private detachGraph(entry: ReceiverAudio, restore = true) {
++        if (!entry.graph) return;
++        entry.graph.source.disconnect(); entry.graph.gain.close();
++        entry.graph.destination.stream.getTracks().forEach(track => track.stop());
++        entry.graph = undefined;
++        if (restore) entry.element.srcObject = entry.stream;
++    }
++    setVolume(id: string, factor: number) {
++        const entry = this.entries.get(id);
++        if (!entry) return;
++        entry.factor = Math.max(0, Math.min(3, factor));
++        if (entry.factor <= 1) {
++            const switched = !!entry.graph; this.detachGraph(entry);
++            entry.element.volume = entry.factor;
++            if (switched) this.play(entry);
++            return;
++        }
++        entry.element.volume = 1;
++        if (entry.graph) { entry.graph.gain.setGain(entry.factor * 100); return; }
++        if (entry.pending) return;
++        try {
++            if (!this.context) {
++                const context = new AudioContext({latencyHint: 'interactive'}); this.context = context;
++                context.onstatechange = () => {
++                    if (this.context !== context || context.state === 'running' || context.state === 'closed') return;
++                    let affected = false;
++                    for (const entry of this.entries.values()) if (entry.graph) {
++                        this.detachGraph(entry); entry.element.volume = Math.min(1, entry.factor); this.play(entry); affected = true;
++                    }
++                    if (affected) this.blocked('音频增强被浏览器暂停，暂用原始音量；点击播放语音恢复');
++                };
++            }
++            const context = this.context;
++            // Invoke resume synchronously within the slider/click gesture.
++            entry.pending = withAudioTimeout(context.resume()).then(() => {
++                if (this.entries.get(id) !== entry || entry.factor <= 1 || this.context !== context) return;
++                if (context.state !== 'running') throw new Error('Audio enhancement is suspended');
++                const source = context.createMediaStreamSource(entry.stream);
++                const gain = createVoiceGain(context, entry.factor * 100);
++                const destination = context.createMediaStreamDestination();
++                source.connect(gain.input); gain.output.connect(destination);
++                entry.graph = {source, gain, destination};
++                entry.element.srcObject = destination.stream; this.play(entry);
++            }).catch(() => {
++                if (this.entries.get(id) === entry && entry.factor > 1)
++                    this.blocked('音频增强未启用，当前使用100%音量；请点击播放语音重试');
++            }).finally(() => { entry.pending = undefined; });
++        } catch { this.blocked('当前浏览器无法启用音频增强，当前使用100%音量'); }
++    }
++    async resume() {
++        if (this.context) {
++            await withAudioTimeout(this.context.resume());
++            if (this.context.state !== 'running') throw new Error('Audio enhancement is suspended');
++        }
++        for (const [id, entry] of this.entries) if (entry.factor > 1) this.setVolume(id, entry.factor);
++        await Promise.all([...this.entries.values()].map(entry => entry.pending));
++        if ([...this.entries.values()].some(entry => entry.factor > 1 && !entry.graph)) throw new Error('Audio enhancement unavailable');
++    }
++    remove(id: string) {
++        const entry = this.entries.get(id);
++        if (!entry) return;
++        this.entries.delete(id); this.detachGraph(entry, false);
++        // Only stop our destination tracks; RTCPeerConnection owns original receiver tracks.
++    }
++    close() {
++        for (const id of this.entries.keys()) this.remove(id);
++        if (this.context) { this.context.onstatechange = null; if (this.context.state !== 'closed') void this.context.close().catch(() => undefined); }
++        this.context = undefined;
++    }
++}
+diff --git a/ui/src/voice/VoiceSession.ts b/ui/src/voice/VoiceSession.ts
+--- a/ui/src/voice/VoiceSession.ts
++++ b/ui/src/voice/VoiceSession.ts
+@@ -1,6 +1,8 @@
+ import {loadSettings, Settings} from '../settings';
+ 
+ import {captureMicrophone, MicrophoneCapture} from './MicrophoneCapture';
++import {voiceGainPercent} from './AudioProcessing';
++import {VoicePlayback} from './VoicePlayback';
+ 
+ export interface VoiceMember {
+     participantId: string;
+@@ -54,6 +56,7 @@
+     private sender?: RTCRtpSender;
+     private microphone?: MicrophoneCapture;
+     private audio = new Map<string, HTMLAudioElement>();
++    private playback = new VoicePlayback(error => this.update({error, playbackBlocked: true}));
+     private outputOperations = new WeakMap<HTMLAudioElement, Promise<void>>();
+     private retry?: ReturnType<typeof setTimeout>;
+     private watchdog?: ReturnType<typeof setTimeout>;
+@@ -118,7 +121,9 @@
+                 const previous = this.audio.get(track.id);
+                 if (previous) { previous.pause(); previous.srcObject = null; }
+                 const element = new Audio();
+-                element.srcObject = new MediaStream([track]);
++                const stream = new MediaStream([track]);
++                element.srcObject = stream;
++                this.playback.attach(track.id, element, stream);
+                 element.autoplay = true;
+                 element.volume = 0;
+                 element.muted = this.state.deafened;
+@@ -128,6 +133,7 @@
+                 void element.play().catch(() => { if (current()) this.update({playbackBlocked: true}); });
+                 track.onended = () => {
+                     if (this.audio.get(track.id) !== element) return;
++                    this.playback.remove(track.id);
+                     element.pause(); element.srcObject = null; this.audio.delete(track.id);
+                 };
+             };
+@@ -269,10 +275,13 @@
+     applySettings(settings: Settings) {
+         const microphoneChanged =
+             settings.audioInputDeviceId !== this.settings.audioInputDeviceId ||
+-            settings.noiseSuppression !== this.settings.noiseSuppression;
++            settings.noiseSuppression !== this.settings.noiseSuppression ||
++            settings.noiseSuppressionMode !== this.settings.noiseSuppressionMode;
++        const gainChanged = voiceGainPercent(settings.microphoneGain) !== voiceGainPercent(this.settings.microphoneGain);
+         this.settings = settings;
+         this.audio.forEach((element) => void this.applyOutputDevice(element));
+-        if (microphoneChanged) void this.restartMicrophone();
++        if (microphoneChanged || (gainChanged && !this.microphone?.setGain(voiceGainPercent(settings.microphoneGain))))
++            void this.restartMicrophone();
+     }
+     private async applyOutputDevice(element: HTMLAudioElement) {
+         const device = this.settings.audioOutputDeviceId || '';
+@@ -301,11 +310,11 @@
+         this.update({muted: true}); this.sendState();
+     }
+     private applyVolumes() {
+-        this.audio.forEach((element, trackId) => {
++        this.audio.forEach((_, trackId) => {
+             const source = this.remoteTracks.get(trackId);
+             const member = this.state.members.find(member => member.trackId === source);
+             // An unmapped/reused receiver must not inherit another member's volume.
+-            element.volume = member ? this.state.volume / 100 * (this.state.participantVolumes[member.participantId] ?? 100) / 100 : 0;
++            this.playback.setVolume(trackId, member ? this.state.volume / 100 * (this.state.participantVolumes[member.participantId] ?? 100) / 100 : 0);
+         });
+     }
+     setVolume(volume: number) {
+@@ -315,7 +324,7 @@
+     }
+     setParticipantVolume(participantId: string, volume: number) {
+         if (!participantId || participantId === this.participantId || !Number.isFinite(volume)) return;
+-        this.update({participantVolumes: {...this.state.participantVolumes, [participantId]: Math.max(0, Math.min(100, volume))}});
++        this.update({participantVolumes: {...this.state.participantVolumes, [participantId]: voiceGainPercent(volume)}});
+         this.applyVolumes();
+     }
+     toggleDeafen() {
+@@ -324,7 +333,11 @@
+         this.update({deafened}); this.sendState();
+     }
+     async resumePlayback() {
+-        try { await Promise.all([...this.audio.values()].map(audio => audio.play())); this.update({playbackBlocked: false}); }
++        try {
++            await this.playback.resume();
++            await Promise.all([...this.audio.values()].map(audio => audio.play()));
++            this.update({playbackBlocked: false, error: ''});
++        }
+         catch { this.update({playbackBlocked: true}); }
+     }
+     private async measure() {
+@@ -332,11 +345,13 @@
+         this.measuring = true;
+         const generation = this.generation;
+         const tracks = new Set<string>();
++        let selfSpeaking = false;
+         // Decoded audio levels work even when the SFU does not negotiate the
+         // optional ssrc-audio-level RTP extension (including native clients).
+         try {
+             const stats = await this.pc.getStats();
+             stats.forEach(report => {
++                if (report.type === 'media-source' && report.kind === 'audio' && report.audioLevel > 0.02) selfSpeaking = true;
+                 if (report.type === 'inbound-rtp' && report.kind === 'audio' && report.audioLevel > 0.02) tracks.add(this.remoteTracks.get(report.trackIdentifier) || report.trackIdentifier);
+             });
+         } catch { /* Statistics are optional. */ }
+@@ -353,6 +368,7 @@
+             const energy = samples.reduce((sum, sample) => sum + ((sample - 128) / 128) ** 2, 0) / samples.length;
+             if (energy > 0.0004) speaking.push(this.participantId);
+         }
++        if (selfSpeaking && !this.state.muted && !speaking.includes(this.participantId)) speaking.push(this.participantId);
+         if (speaking.join() !== this.state.speaking.join()) this.update({speaking});
+     }
+     private failed(error: string) {
+@@ -370,6 +386,7 @@
+         this.mute();
+         this.pc?.close(); this.pc = undefined; this.sender = undefined;
+         this.remoteTracks.clear();
++        this.playback.close();
+         this.audio.forEach(element => { element.pause(); element.srcObject = null; }); this.audio.clear();
+     }
+     leave() {

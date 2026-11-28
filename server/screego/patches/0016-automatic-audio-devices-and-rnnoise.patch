@@ -1,0 +1,1006 @@
+diff --git a/ui/package.json b/ui/package.json
+--- a/ui/package.json
++++ b/ui/package.json
+@@ -9,6 +9,7 @@
+     "@mui/icons-material": "9.0.0",
+     "@mui/material": "9.0.0",
+     "@mui/styles": "^6.1.1",
++    "@sapphi-red/web-noise-suppressor": "0.4.1",
+     "@types/react": "19.2.14",
+     "@types/react-dom": "19.2.3",
+     "@vitejs/plugin-react": "6.0.1",
+diff --git a/ui/public/rnnoise-LICENSE.txt b/ui/public/rnnoise-LICENSE.txt
+new file mode 100644
+--- /dev/null
++++ b/ui/public/rnnoise-LICENSE.txt
+@@ -0,0 +1,235 @@
++MIT License
++
++Copyright (c) 2022 翠 / green
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
++
++
++package/LICENSE
++                                 Apache License
++                           Version 2.0, January 2004
++                        http://www.apache.org/licenses/
++
++   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++   1. Definitions.
++
++      "License" shall mean the terms and conditions for use, reproduction,
++      and distribution as defined by Sections 1 through 9 of this document.
++
++      "Licensor" shall mean the copyright owner or entity authorized by
++      the copyright owner that is granting the License.
++
++      "Legal Entity" shall mean the union of the acting entity and all
++      other entities that control, are controlled by, or are under common
++      control with that entity. For the purposes of this definition,
++      "control" means (i) the power, direct or indirect, to cause the
++      direction or management of such entity, whether by contract or
++      otherwise, or (ii) ownership of fifty percent (50%) or more of the
++      outstanding shares, or (iii) beneficial ownership of such entity.
++
++      "You" (or "Your") shall mean an individual or Legal Entity
++      exercising permissions granted by this License.
++
++      "Source" form shall mean the preferred form for making modifications,
++      including but not limited to software source code, documentation
++      source, and configuration files.
++
++      "Object" form shall mean any form resulting from mechanical
++      transformation or translation of a Source form, including but
++      not limited to compiled object code, generated documentation,
++      and conversions to other media types.
++
++      "Work" shall mean the work of authorship, whether in Source or
++      Object form, made available under the License, as indicated by a
++      copyright notice that is included in or attached to the work
++      (an example is provided in the Appendix below).
++
++      "Derivative Works" shall mean any work, whether in Source or Object
++      form, that is based on (or derived from) the Work and for which the
++      editorial revisions, annotations, elaborations, or other modifications
++      represent, as a whole, an original work of authorship. For the purposes
++      of this License, Derivative Works shall not include works that remain
++      separable from, or merely link (or bind by name) to the interfaces of,
++      the Work and Derivative Works thereof.
++
++      "Contribution" shall mean any work of authorship, including
++      the original version of the Work and any modifications or additions
++      to that Work or Derivative Works thereof, that is intentionally
++      submitted to Licensor for inclusion in the Work by the copyright owner
++      or by an individual or Legal Entity authorized to submit on behalf of
++      the copyright owner. For the purposes of this definition, "submitted"
++      means any form of electronic, verbal, or written communication sent
++      to the Licensor or its representatives, including but not limited to
++      communication on electronic mailing lists, source code control systems,
++      and issue tracking systems that are managed by, or on behalf of, the
++      Licensor for the purpose of discussing and improving the Work, but
++      excluding communication that is conspicuously marked or otherwise
++      designated in writing by the copyright owner as "Not a Contribution."
++
++      "Contributor" shall mean Licensor and any individual or Legal Entity
++      on behalf of whom a Contribution has been received by Licensor and
++      subsequently incorporated within the Work.
++
++   2. Grant of Copyright License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      copyright license to reproduce, prepare Derivative Works of,
++      publicly display, publicly perform, sublicense, and distribute the
++      Work and such Derivative Works in Source or Object form.
++
++   3. Grant of Patent License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      (except as stated in this section) patent license to make, have made,
++      use, offer to sell, sell, import, and otherwise transfer the Work,
++      where such license applies only to those patent claims licensable
++      by such Contributor that are necessarily infringed by their
++      Contribution(s) alone or by combination of their Contribution(s)
++      with the Work to which such Contribution(s) was submitted. If You
++      institute patent litigation against any entity (including a
++      cross-claim or counterclaim in a lawsuit) alleging that the Work
++      or a Contribution incorporated within the Work constitutes direct
++      or contributory patent infringement, then any patent licenses
++      granted to You under this License for that Work shall terminate
++      as of the date such litigation is filed.
++
++   4. Redistribution. You may reproduce and distribute copies of the
++      Work or Derivative Works thereof in any medium, with or without
++      modifications, and in Source or Object form, provided that You
++      meet the following conditions:
++
++      (a) You must give any other recipients of the Work or
++          Derivative Works a copy of this License; and
++
++      (b) You must cause any modified files to carry prominent notices
++          stating that You changed the files; and
++
++      (c) You must retain, in the Source form of any Derivative Works
++          that You distribute, all copyright, patent, trademark, and
++          attribution notices from the Source form of the Work,
++          excluding those notices that do not pertain to any part of
++          the Derivative Works; and
++
++      (d) If the Work includes a "NOTICE" text file as part of its
++          distribution, then any Derivative Works that You distribute must
++          include a readable copy of the attribution notices contained
++          within such NOTICE file, excluding those notices that do not
++          pertain to any part of the Derivative Works, in at least one
++          of the following places: within a NOTICE text file distributed
++          as part of the Derivative Works; within the Source form or
++          documentation, if provided along with the Derivative Works; or,
++          within a display generated by the Derivative Works, if and
++          wherever such third-party notices normally appear. The contents
++          of the NOTICE file are for informational purposes only and
++          do not modify the License. You may add Your own attribution
++          notices within Derivative Works that You distribute, alongside
++          or as an addendum to the NOTICE text from the Work, provided
++          that such additional attribution notices cannot be construed
++          as modifying the License.
++
++      You may add Your own copyright statement to Your modifications and
++      may provide additional or different license terms and conditions
++      for use, reproduction, or distribution of Your modifications, or
++      for any such Derivative Works as a whole, provided Your use,
++      reproduction, and distribution of the Work otherwise complies with
++      the conditions stated in this License.
++
++   5. Submission of Contributions. Unless You explicitly state otherwise,
++      any Contribution intentionally submitted for inclusion in the Work
++      by You to the Licensor shall be under the terms and conditions of
++      this License, without any additional terms or conditions.
++      Notwithstanding the above, nothing herein shall supersede or modify
++      the terms of any separate license agreement you may have executed
++      with Licensor regarding such Contributions.
++
++   6. Trademarks. This License does not grant permission to use the trade
++      names, trademarks, service marks, or product names of the Licensor,
++      except as required for reasonable and customary use in describing the
++      origin of the Work and reproducing the content of the NOTICE file.
++
++   7. Disclaimer of Warranty. Unless required by applicable law or
++      agreed to in writing, Licensor provides the Work (and each
++      Contributor provides its Contributions) on an "AS IS" BASIS,
++      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++      implied, including, without limitation, any warranties or conditions
++      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++      PARTICULAR PURPOSE. You are solely responsible for determining the
++      appropriateness of using or redistributing the Work and assume any
++      risks associated with Your exercise of permissions under this License.
++
++   8. Limitation of Liability. In no event and under no legal theory,
++      whether in tort (including negligence), contract, or otherwise,
++      unless required by applicable law (such as deliberate and grossly
++      negligent acts) or agreed to in writing, shall any Contributor be
++      liable to You for damages, including any direct, indirect, special,
++      incidental, or consequential damages of any character arising as a
++      result of this License or out of the use or inability to use the
++      Work (including but not limited to damages for loss of goodwill,
++      work stoppage, computer failure or malfunction, or any and all
++      other commercial damages or losses), even if such Contributor
++      has been advised of the possibility of such damages.
++
++   9. Accepting Warranty or Additional Liability. While redistributing
++      the Work or Derivative Works thereof, You may choose to offer,
++      and charge a fee for, acceptance of support, warranty, indemnity,
++      or other liability obligations and/or rights consistent with this
++      License. However, in accepting such obligations, You may act only
++      on Your own behalf and on Your sole responsibility, not on behalf
++      of any other Contributor, and only if You agree to indemnify,
++      defend, and hold each Contributor harmless for any liability
++      incurred by, or claims asserted against, such Contributor by reason
++      of your accepting any such warranty or additional liability.
++
++   END OF TERMS AND CONDITIONS
++
++
++Xiph RNNoise COPYING
++Copyright (c) 2007-2017, 2024 Jean-Marc Valin
++Copyright (c) 2023 Amazon
++Copyright (c) 2017, Mozilla
++Copyright (c) 2005-2017, Xiph.Org Foundation
++Copyright (c) 2003-2004, Mark Borgerding
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions
++are met:
++
++- Redistributions of source code must retain the above copyright
++notice, this list of conditions and the following disclaimer.
++
++- Redistributions in binary form must reproduce the above copyright
++notice, this list of conditions and the following disclaimer in the
++documentation and/or other materials provided with the distribution.
++
++- Neither the name of the Xiph.Org Foundation nor the names of its
++contributors may be used to endorse or promote products derived from
++this software without specific prior written permission.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
++A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION
++OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
++SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
++LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
++DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
++THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git a/ui/serve.go b/ui/serve.go
+--- a/ui/serve.go
++++ b/ui/serve.go
+@@ -18,6 +18,7 @@
+ func Register(r *mux.Router) {
+ 	r.Handle("/", serveFile("index.html", "text/html"))
+ 	r.Handle("/index.html", serveFile("index.html", "text/html"))
++	r.Handle("/rnnoise-LICENSE.txt", serveFile("rnnoise-LICENSE.txt", "text/plain; charset=utf-8"))
+ 	r.Handle("/assets/{resource}", http.FileServer(http.FS(files)))
+ 
+ 	r.Handle("/favicon.ico", serveFile("appicon.png", "image/png"))
+diff --git a/ui/src/Room.native-ui.test.mjs b/ui/src/Room.native-ui.test.mjs
+--- a/ui/src/Room.native-ui.test.mjs
++++ b/ui/src/Room.native-ui.test.mjs
+@@ -26,9 +26,9 @@
+     assert.match(roomSource, /正在共享屏幕/);
+     assert.match(roomSource, /分辨率/);
+     assert.match(roomSource, /帧率/);
+-    assert.match(roomSource, /窗口\/标签页音频/);
+-    assert.match(roomSource, /系统音频/);
+-    assert.match(roomSource, /无音频/);
++    assert.doesNotMatch(roomSource, /audioMode|无音频/);
++    assert.match(roomSource, /MenuIcon/);
++    assert.match(useRoomSource, /audio: true/);
+     assert.match(roomSource, /开始共享/);
+     assert.match(roomSource, /停止共享/);
+     assert.match(roomSource, /暂无共享画面/);
+diff --git a/ui/src/Room.tsx b/ui/src/Room.tsx
+--- a/ui/src/Room.tsx
++++ b/ui/src/Room.tsx
+@@ -12,6 +12,7 @@
+ } from '@mui/material';
+ import CancelPresentationIcon from '@mui/icons-material/CancelPresentation';
+ import PresentToAllIcon from '@mui/icons-material/PresentToAll';
++import MenuIcon from '@mui/icons-material/Menu';
+ import FullScreenIcon from '@mui/icons-material/Fullscreen';
+ import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
+ import PeopleIcon from '@mui/icons-material/People';
+@@ -30,7 +31,7 @@
+ import {ConnectedRoom} from './useRoom';
+ import {useSnackbar} from 'notistack';
+ import {RoomUser} from './message';
+-import {useSettings, VideoDisplayMode} from './settings';
++import {Settings, useSettings, VideoDisplayMode} from './settings';
+ import {SettingDialog} from './SettingDialog';
+ import {useRoomVoice, VoiceSettings, VoiceMemberControls} from './voice/RoomVoice';
+ 
+@@ -183,6 +184,22 @@
+     const [videoElement, setVideoElement] = React.useState<FullScreenHTMLVideoElement | null>(null);
+     const [fullscreen, setFullscreen] = React.useState(false);
+     const [activePanel, setActivePanel] = React.useState<'share' | 'members' | null>(null);
++
++    const saveRoomSettings = (nextSettings: Settings) => {
++        setSettings(nextSettings);
++        voice.session.current?.applySettings(nextSettings);
++    };
++
++    React.useEffect(() => {
++        if (!videoElement || typeof videoElement.setSinkId !== 'function') return;
++        let current = true;
++        void videoElement.setSinkId(settings.audioOutputDeviceId || '').catch(async () => {
++            if (!current) return;
++            enqueueSnackbar('共享声音输出切换失败，已尝试恢复系统默认设备', {variant: 'warning'});
++            await videoElement.setSinkId('').catch(() => undefined);
++        });
++        return () => { current = false; };
++    }, [videoElement, settings.audioOutputDeviceId, enqueueSnackbar]);
+ 
+     useShowOnMouseMovement(setShowControl);
+ 
+@@ -527,25 +544,6 @@
+                                         <option value={30}>30 FPS</option>
+                                     </select>
+                                 </label>
+-                                <label>
+-                                    音频
+-                                    <select
+-                                        value={settings.audioMode ?? 'app'}
+-                                        onChange={(event) =>
+-                                            setSettings({
+-                                                ...settings,
+-                                                audioMode: event.target.value as
+-                                                    | 'app'
+-                                                    | 'system'
+-                                                    | 'off',
+-                                            })
+-                                        }
+-                                    >
+-                                        <option value="app">窗口/标签页音频</option>
+-                                        <option value="system">系统音频</option>
+-                                        <option value="off">无音频</option>
+-                                    </select>
+-                                </label>
+                             </Box>
+                         )}
+                         <Box className={classes.shareActionRow}>
+@@ -610,31 +608,16 @@
+                         className={`${classes.sideRailHandle} ${classes.sidePanelPeekRight}`}
+                         elevation={10}
+                     >
+-                        <Tooltip
+-                            title={state.hostStream ? '停止共享' : '共享'}
+-                            placement="left"
+-                            arrow
+-                        >
++                        <Tooltip title={activePanel === 'share' ? '关闭共享栏' : '打开共享栏'} placement="left" arrow>
+                             <IconButton
+                                 data-partylan-native-share="true"
+-                                aria-label={state.hostStream ? '停止共享' : '打开共享面板'}
++                                aria-label={activePanel === 'share' ? '关闭共享栏' : '打开共享栏'}
+                                 aria-controls="partylan-share-panel"
+-                                aria-expanded={Boolean(state.hostStream) || activePanel === 'share'}
+-                                onClick={
+-                                    state.hostStream
+-                                        ? stopShare
+-                                        : () =>
+-                                              setActivePanel(
+-                                                  activePanel === 'share' ? null : 'share'
+-                                              )
+-                                }
++                                aria-expanded={activePanel === 'share'}
++                                onClick={() => setActivePanel(activePanel === 'share' ? null : 'share')}
+                                 size="large"
+                             >
+-                                {state.hostStream ? (
+-                                    <CancelPresentationIcon fontSize="large" />
+-                                ) : (
+-                                    <PresentToAllIcon fontSize="large" />
+-                                )}
++                                <MenuIcon fontSize="large" />
+                             </IconButton>
+                         </Tooltip>
+                     </Paper>
+@@ -686,7 +669,19 @@
+                         </Typography>
+                     </Paper>
+                 )}
+-                <SettingDialog open={open} setOpen={setOpen} saveSettings={setSettings} voiceSettings={<VoiceSettings voice={voice} />} />
++                <SettingDialog
++                    open={open}
++                    setOpen={setOpen}
++                    saveSettings={saveRoomSettings}
++                    voiceSettings={(voiceSettings, updateSettings, dialogOpen) => (
++                        <VoiceSettings
++                            voice={voice}
++                            settings={voiceSettings}
++                            updateSettings={updateSettings}
++                            open={dialogOpen}
++                        />
++                    )}
++                />
+             </div>
+         </div>
+     );
+diff --git a/ui/src/SettingDialog.tsx b/ui/src/SettingDialog.tsx
+--- a/ui/src/SettingDialog.tsx
++++ b/ui/src/SettingDialog.tsx
+@@ -20,7 +20,11 @@
+ } from './settings';
+ 
+ export interface SettingDialogProps {
+-    voiceSettings?: React.ReactNode;
++    voiceSettings?: (
++        settings: Settings,
++        updateSettings: (patch: Partial<Settings>) => void,
++        open: boolean
++    ) => React.ReactNode;
+     open: boolean;
+     setOpen: (open: boolean) => void;
+     saveSettings: (s: Settings) => void;
+@@ -55,6 +59,10 @@
+ 
+ export const SettingDialog = ({open, setOpen, saveSettings, voiceSettings}: SettingDialogProps) => {
+     const [settingsInput, setSettingsInput] = React.useState(loadSettings);
++
++    React.useEffect(() => {
++        if (open) setSettingsInput(loadSettings());
++    }, [open]);
+ 
+     const doSubmit = () => {
+         saveSettings(settingsInput);
+@@ -106,7 +114,7 @@
+                         />
+                     </Box>
+                 </form>
+-                {voiceSettings}
++                {voiceSettings?.(settingsInput, (patch) => setSettingsInput((current) => ({...current, ...patch})), open)}
+             </DialogContent>
+             <DialogActions>
+                 <Button onClick={() => setOpen(false)} color="primary">
+diff --git a/ui/src/settings.ts b/ui/src/settings.ts
+--- a/ui/src/settings.ts
++++ b/ui/src/settings.ts
+@@ -39,7 +39,9 @@
+     preferCodec?: PreferredCodec;
+     framerate: number;
+     resolution?: string;
+-    audioMode?: 'app' | 'system' | 'off';
++    audioInputDeviceId?: string;
++    audioOutputDeviceId?: string;
++    noiseSuppression?: boolean;
+ }
+ export interface PreferredCodec {
+     mimeType: string;
+@@ -61,6 +63,9 @@
+     const defaults: Settings = {
+         displayMode: VideoDisplayMode.FitToWindow,
+         framerate: 30,
++        audioInputDeviceId: '',
++        audioOutputDeviceId: '',
++        noiseSuppression: true,
+     };
+ 
+     if (settings && typeof settings === 'object') {
+@@ -68,10 +73,9 @@
+             name: settings.name?.toString(),
+             framerate: settings.framerate ?? defaults.framerate,
+             resolution: typeof settings.resolution === 'string' ? settings.resolution : '1280x720',
+-            audioMode:
+-                settings.audioMode === 'system' || settings.audioMode === 'off'
+-                    ? settings.audioMode
+-                    : 'app',
++            audioInputDeviceId: typeof settings.audioInputDeviceId === 'string' ? settings.audioInputDeviceId : '',
++            audioOutputDeviceId: typeof settings.audioOutputDeviceId === 'string' ? settings.audioOutputDeviceId : '',
++            noiseSuppression: settings.noiseSuppression !== false,
+             displayMode:
+                 Object.values(VideoDisplayMode).find((mode) => mode === settings.displayMode) ??
+                 defaults.displayMode,
+@@ -83,6 +87,7 @@
+ 
+ export const saveSettings = (settings: Settings): void => {
+     localStorage.setItem(SettingsKey, JSON.stringify(settings));
++    window.dispatchEvent(new Event('partylan:settings-updated'));
+ };
+ 
+ export const useSettings = (): [Settings, (s: Settings) => void] => {
+diff --git a/ui/src/useRoom.ts b/ui/src/useRoom.ts
+--- a/ui/src/useRoom.ts
++++ b/ui/src/useRoom.ts
+@@ -473,17 +473,7 @@
+             nativeShareWindow.__PARTYLAN_NATIVE_UI_SHARE__ = true;
+             stream.current = await navigator.mediaDevices.getDisplayMedia({
+                 video,
+-                audio:
+-                    shareSettings.audioMode === 'off'
+-                        ? false
+-                        : {
+-                              echoCancellation: false,
+-                              autoGainControl: false,
+-                              noiseSuppression: false,
+-                              // https://medium.com/@trystonperry/why-is-getdisplaymedias-audio-quality-so-bad-b49ba9cfaa83
+-                              // @ts-expect-error
+-                              googAutoGainControl: false,
+-                          },
++                audio: true,
+             });
+             nativeShareWindow.__PARTYLAN_NATIVE_UI_SHARE__ = false;
+         } catch (e) {
+diff --git a/ui/src/voice/MicrophoneCapture.ts b/ui/src/voice/MicrophoneCapture.ts
+new file mode 100644
+--- /dev/null
++++ b/ui/src/voice/MicrophoneCapture.ts
+@@ -0,0 +1,106 @@
++import {Settings} from '../settings';
++import {createRnnoiseProcessor, withAudioTimeout} from './RnnoiseProcessor';
++
++export interface MicrophoneCapture {
++    track: MediaStreamTrack;
++    rawTrack: MediaStreamTrack;
++    analyser?: AnalyserNode;
++    warning: string;
++    close(): void;
++}
++
++// Each microphone owns its stream and worklet. Shared audio never enters here.
++export const captureMicrophone = async (settings: Settings, current: () => boolean, report: (message: string) => void): Promise<MicrophoneCapture> => {
++    const enabled = settings.noiseSuppression !== false;
++    const audio: MediaTrackConstraints = {
++        channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: true,
++    };
++    if (settings.audioInputDeviceId) audio.deviceId = {exact: settings.audioInputDeviceId};
++    const browserCapture = async () => {
++        try {
++            return await navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression: {exact: true}}, video: false});
++        } catch (error) {
++            if (!(error instanceof DOMException) || !['OverconstrainedError', 'NotSupportedError'].includes(error.name)) throw error;
++            return navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression: true}, video: false});
++        }
++    };
++    let stream = await navigator.mediaDevices.getUserMedia({audio, video: false});
++    let context: AudioContext | undefined;
++    let processor: Awaited<ReturnType<typeof createRnnoiseProcessor>> | undefined;
++    let destination: MediaStreamAudioDestinationNode | undefined;
++    let closed = false;
++    const close = () => {
++        closed = true;
++        stream.getTracks().forEach(track => { track.onended = null; track.stop(); });
++        destination?.stream.getTracks().forEach(track => { track.onended = null; track.stop(); });
++        if (processor) { processor.onprocessorerror = null; processor.destroy(); processor.disconnect(); }
++        if (context && context.state !== 'closed') void context.close().catch(() => undefined);
++    };
++    const check = () => { if (!current()) throw new DOMException('Microphone request cancelled', 'AbortError'); };
++    try {
++        check();
++        let rawTrack = stream.getAudioTracks()[0];
++        if (!rawTrack || rawTrack.readyState !== 'live') throw new Error('No microphone track');
++        let track = rawTrack;
++        let analyser: AnalyserNode | undefined;
++        let warning = '';
++        try {
++            context = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'});
++            await withAudioTimeout(context.resume());
++            check();
++            let source = context.createMediaStreamSource(stream);
++            analyser = context.createAnalyser();
++            analyser.fftSize = 256;
++            if (enabled) {
++                try {
++                    processor = await createRnnoiseProcessor(context);
++                    check();
++                    destination = context.createMediaStreamDestination();
++                    source.connect(processor);
++                    processor.connect(destination);
++                    processor.connect(analyser);
++                    track = destination.stream.getAudioTracks()[0];
++                    processor.onprocessorerror = () => {
++                        if (closed) return;
++                        processor?.disconnect(); source.disconnect();
++                        source.connect(destination!); source.connect(analyser!);
++                        void rawTrack.applyConstraints({noiseSuppression: {exact: true}}).then(
++                            () => report('AI降噪暂不可用，已切换为浏览器降噪'),
++                            () => report('AI降噪暂不可用，当前浏览器未启用降噪')
++                        );
++                    };
++                } catch (error) {
++                    console.warn('RNNoise initialization failed', error);
++                    check();
++                    // Keep the microphone usable if WASM or AudioWorklet is unavailable.
++                    if (processor) { processor.destroy(); processor.disconnect(); processor = undefined; }
++                    destination?.stream.getTracks().forEach(track => track.stop());
++                    destination = undefined; source.disconnect();
++                    // Browser DSP changes are not reliable on an existing shared capture source.
++                    const replacement = await browserCapture();
++                    stream.getTracks().forEach(track => track.stop()); stream = replacement;
++                    rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
++                    source = context.createMediaStreamSource(stream); source.connect(analyser);
++                    warning = rawTrack.getSettings().noiseSuppression === false
++                        ? 'AI降噪暂不可用，当前浏览器未启用降噪' : 'AI降噪暂不可用，已使用浏览器降噪';
++                }
++            } else source.connect(analyser);
++        } catch {
++            check();
++            if (processor) { processor.destroy(); processor.disconnect(); processor = undefined; }
++            destination?.stream.getTracks().forEach(track => track.stop());
++            destination = undefined;
++            if (context && context.state !== 'closed') void context.close().catch(() => undefined);
++            context = undefined; analyser = undefined; track = rawTrack;
++            if (enabled) {
++                const replacement = await browserCapture();
++                stream.getTracks().forEach(track => track.stop()); stream = replacement;
++                rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
++                warning = rawTrack.getSettings().noiseSuppression === false
++                        ? 'AI降噪暂不可用，当前浏览器未启用降噪' : 'AI降噪暂不可用，已使用浏览器降噪';
++            }
++        }
++        check();
++        return {track, rawTrack, analyser, warning, close};
++    } catch (error) { close(); throw error; }
++};
+diff --git a/ui/src/voice/RnnoiseProcessor.ts b/ui/src/voice/RnnoiseProcessor.ts
+new file mode 100644
+--- /dev/null
++++ b/ui/src/voice/RnnoiseProcessor.ts
+@@ -0,0 +1,42 @@
++import {loadRnnoise, RnnoiseWorkletNode} from '@sapphi-red/web-noise-suppressor';
++import workletUrl from './rnnoiseWorklet.js?url';
++import wasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise.wasm?url';
++import simdUrl from '@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url';
++
++export const withAudioTimeout = <T>(promise: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
++    const timer = setTimeout(() => reject(new Error('Audio initialization timed out')), 8000);
++    promise.then(resolve, reject).finally(() => clearTimeout(timer));
++});
++
++let binary: Promise<ArrayBuffer> | undefined;
++const loadBinary = () => {
++    if (!binary) {
++        const controller = new AbortController();
++        const timer = setTimeout(() => controller.abort(), 8000);
++        binary = loadRnnoise({url: wasmUrl, simdUrl}, {signal: controller.signal})
++            .then((value) => {
++                if (!WebAssembly.validate(value)) throw new Error('Invalid RNNoise module');
++                return value;
++            }).catch((error) => { binary = undefined; throw error; })
++            .finally(() => clearTimeout(timer));
++    }
++    return binary;
++};
++
++export const createRnnoiseProcessor = async (context: AudioContext) => {
++    if (context.sampleRate !== 48000 || !context.audioWorklet) throw new Error('RNNoise requires a 48 kHz AudioWorklet');
++    const [wasmBinary] = await withAudioTimeout(Promise.all([loadBinary(), context.audioWorklet.addModule(workletUrl)]));
++    if (context.state === 'closed') throw new Error('Audio context closed');
++    const node = new RnnoiseWorkletNode(context, {wasmBinary, maxChannels: 1});
++    try {
++        await withAudioTimeout(new Promise<void>((resolve, reject) => {
++            node.port.onmessage = ({data}) => data === 'ready' ? resolve() : reject(new Error('RNNoise initialization failed'));
++            node.onprocessorerror = () => reject(new Error('RNNoise processor failed'));
++        }));
++        node.port.onmessage = null; node.onprocessorerror = null;
++        return node;
++    } catch (error) {
++        node.destroy(); node.disconnect();
++        throw error;
++    }
++};
+diff --git a/ui/src/voice/RoomVoice.tsx b/ui/src/voice/RoomVoice.tsx
+--- a/ui/src/voice/RoomVoice.tsx
++++ b/ui/src/voice/RoomVoice.tsx
+@@ -1,6 +1,7 @@
+ import React from 'react';
+-import {Alert, Box, Button, Divider, Slider, Stack, Typography} from '@mui/material';
++import {Alert, Box, Button, Divider, FormControlLabel, MenuItem, Slider, Stack, Switch, TextField, Typography} from '@mui/material';
+ import {initialVoiceState, VoiceParticipant, VoiceSession, VoiceState} from './VoiceSession';
++import {Settings} from '../settings';
+ 
+ export const useRoomVoice = (room: string) => {
+     const [state, setState] = React.useState(initialVoiceState);
+@@ -31,21 +32,119 @@
+ export type RoomVoice = ReturnType<typeof useRoomVoice>;
+ const statusLabels = {idle: '未连接', connecting: '连接中', connected: '已连接', reconnecting: '重连中'};
+ 
+-export const VoiceSettings = ({voice}: {voice: RoomVoice}) => {
++const LOAD_INPUTS = '__load_audio_inputs__';
++const CHOOSE_OUTPUT = '__choose_audio_output__';
++
++interface MediaDevicesWithOutputPicker extends MediaDevices {
++    selectAudioOutput?: (options?: {deviceId?: string}) => Promise<MediaDeviceInfo>;
++}
++
++export const VoiceSettings = ({voice, settings, updateSettings, open}: {
++    voice: RoomVoice;
++    settings: Settings;
++    updateSettings: (patch: Partial<Settings>) => void;
++    open: boolean;
++}) => {
+     const {state, session} = voice;
++    const [devices, setDevices] = React.useState<MediaDeviceInfo[]>([]);
++    const [deviceError, setDeviceError] = React.useState('');
++    const mediaDevices = navigator.mediaDevices as MediaDevicesWithOutputPicker | undefined;
++
++    const refreshDevices = React.useCallback(async () => {
++        if (!mediaDevices?.enumerateDevices) return;
++        try {
++            setDevices(await mediaDevices.enumerateDevices());
++            setDeviceError('');
++        } catch {
++            setDeviceError('无法读取音频设备');
++        }
++    }, [mediaDevices]);
++
++    React.useEffect(() => {
++        if (!open || !mediaDevices) return;
++        void refreshDevices();
++        mediaDevices.addEventListener('devicechange', refreshDevices);
++        window.addEventListener('partylan:audio-devices-changed', refreshDevices);
++        return () => {
++            mediaDevices.removeEventListener('devicechange', refreshDevices);
++            window.removeEventListener('partylan:audio-devices-changed', refreshDevices);
++        };
++    }, [open, mediaDevices, refreshDevices]);
++
++    const loadInputDevices = async () => {
++        try {
++            const stream = await mediaDevices?.getUserMedia({audio: true});
++            stream?.getTracks().forEach((track) => track.stop());
++            await refreshDevices();
++        } catch {
++            setDeviceError('未获麦克风访问权限');
++        }
++    };
++
++    const chooseOutputDevice = async () => {
++        if (!mediaDevices?.selectAudioOutput) return;
++        try {
++            const device = await mediaDevices.selectAudioOutput(
++                settings.audioOutputDeviceId ? {deviceId: settings.audioOutputDeviceId} : undefined
++            );
++            await refreshDevices();
++            updateSettings({audioOutputDeviceId: device.deviceId});
++        } catch {
++            setDeviceError('未选择音频输出设备');
++        }
++    };
++
++    const inputs = devices.filter(device => device.kind === 'audioinput' && device.deviceId);
++    const outputs = devices.filter(device => device.kind === 'audiooutput' && device.deviceId);
++    const missingInput = settings.audioInputDeviceId && !inputs.some(device => device.deviceId === settings.audioInputDeviceId);
++    const missingOutput = settings.audioOutputDeviceId && !outputs.some(device => device.deviceId === settings.audioOutputDeviceId);
++    const outputSupported = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
++
+     return <Stack spacing={1.5} sx={{mt: 2}} aria-label="语音设置">
+         <Divider />
+         <Typography variant="h6">语音</Typography>
+         <Typography role="status">房间语音 · {statusLabels[state.status]}</Typography>
+-        <Typography variant="caption" color="text.secondary">进房自动收听，默认闭麦。语音与共享声音独立控制；建议佩戴耳机。</Typography>
+-        <Typography>语音收听音量 · {state.volume}%</Typography>
++        <TextField select fullWidth slotProps={{select: {displayEmpty: true}, inputLabel: {shrink: true}}} id="partylan-audio-input" label="麦克风输入" value={settings.audioInputDeviceId ?? ''}
++            onChange={(event) => event.target.value === LOAD_INPUTS
++                ? void loadInputDevices()
++                : updateSettings({audioInputDeviceId: event.target.value})}>
++            <MenuItem value="">系统默认麦克风</MenuItem>
++            {inputs.map((device, index) =>
++                <MenuItem key={device.deviceId || `input-${index}`} value={device.deviceId}>
++                    {device.label || `麦克风 ${index + 1}`}
++                </MenuItem>
++            )}
++            {missingInput && <MenuItem value={settings.audioInputDeviceId}>已保存的麦克风（未授权或已断开）</MenuItem>}
++            <MenuItem value={LOAD_INPUTS}>读取可用麦克风…</MenuItem>
++        </TextField>
++        <TextField select fullWidth slotProps={{select: {displayEmpty: true}, inputLabel: {shrink: true}}} id="partylan-audio-output" label="音频输出" value={settings.audioOutputDeviceId ?? ''}
++            disabled={!outputSupported}
++            helperText={outputSupported ? undefined : '当前浏览器使用系统默认输出'}
++            onChange={(event) => event.target.value === CHOOSE_OUTPUT
++                ? void chooseOutputDevice()
++                : updateSettings({audioOutputDeviceId: event.target.value})}>
++            <MenuItem value="">系统默认扬声器</MenuItem>
++            {outputs.map((device, index) =>
++                <MenuItem key={device.deviceId || `output-${index}`} value={device.deviceId}>
++                    {device.label || `扬声器 ${index + 1}`}
++                </MenuItem>
++            )}
++            {missingOutput && <MenuItem value={settings.audioOutputDeviceId}>已保存的扬声器（未授权或已断开）</MenuItem>}
++            {mediaDevices?.selectAudioOutput && <MenuItem value={CHOOSE_OUTPUT}>选择其他扬声器…</MenuItem>}
++        </TextField>
++        <FormControlLabel
++            control={<Switch checked={settings.noiseSuppression !== false}
++                onChange={(_, checked) => updateSettings({noiseSuppression: checked})} />}
++            label="AI 麦克风降噪（RNNoise）"
++        />
++        {deviceError && <Alert severity="warning">{deviceError}</Alert>}
++        <Typography>收听音量 · {state.volume}%</Typography>
+         <Slider aria-label="语音收听音量" value={state.volume} min={0} max={100} valueLabelDisplay="auto"
+             onChange={(_, value) => session.current?.setVolume(value as number)} />
+         <Button aria-pressed={state.deafened} onClick={() => session.current?.toggleDeafen()}>{state.deafened ? '恢复语音收听' : '停止语音收听'}</Button>
+         {state.status === 'idle' && <Button onClick={() => void session.current?.join()}>重新连接语音</Button>}
+         {state.playbackBlocked && <Button onClick={() => void session.current?.resumePlayback()}>点击播放语音</Button>}
+         {state.error && <Alert severity="warning">{state.error}</Alert>}
+-        <Typography variant="caption" color="text.secondary">音量立即生效，仅影响你的收听。</Typography>
+     </Stack>;
+ };
+ 
+diff --git a/ui/src/voice/VoiceSession.ts b/ui/src/voice/VoiceSession.ts
+--- a/ui/src/voice/VoiceSession.ts
++++ b/ui/src/voice/VoiceSession.ts
+@@ -1,3 +1,7 @@
++import {loadSettings, Settings} from '../settings';
++
++import {captureMicrophone, MicrophoneCapture} from './MicrophoneCapture';
++
+ export interface VoiceMember {
+     participantId: string;
+     trackId: string;
+@@ -48,18 +52,21 @@
+     private socket?: WebSocket;
+     private pc?: RTCPeerConnection;
+     private sender?: RTCRtpSender;
+-    private microphone?: MediaStream;
++    private microphone?: MicrophoneCapture;
+     private audio = new Map<string, HTMLAudioElement>();
++    private outputOperations = new WeakMap<HTMLAudioElement, Promise<void>>();
+     private retry?: ReturnType<typeof setTimeout>;
+     private watchdog?: ReturnType<typeof setTimeout>;
+     private meter?: ReturnType<typeof setInterval>;
+-    private context?: AudioContext;
+     private analyser?: AnalyserNode;
+     private retries = 0;
+     private renewing = false;
+-    private micRequest = false;
++    private micWanted = false;
++    private micRevision = 0;
++    private micOperation: Promise<void> = Promise.resolve();
+     private revision = 0;
+     private participantId = '';
++    private settings: Settings = loadSettings();
+     private outgoingCandidates: RTCIceCandidateInit[] = [];
+     private incomingCandidates: RTCIceCandidateInit[] = [];
+     private remoteTracks = new Map<string, string>();
+@@ -116,6 +123,7 @@
+                 element.volume = 0;
+                 element.muted = this.state.deafened;
+                 this.audio.set(track.id, element);
++                void this.applyOutputDevice(element);
+                 this.applyVolumes();
+                 void element.play().catch(() => { if (current()) this.update({playbackBlocked: true}); });
+                 track.onended = () => {
+@@ -207,48 +215,89 @@
+         } finally { this.renewing = false; }
+     }
+     async enableMicrophone() {
+-        if (this.micRequest || this.state.status !== 'connected') return;
+-        if (!this.state.muted) { this.mute(); return; }
++        if (this.state.status !== 'connected') return;
++        if (this.micWanted) { this.mute(); return; }
++        this.micWanted = true;
++        await this.requestMicrophone();
++    }
++    private requestMicrophone() {
+         const generation = this.generation;
+-        this.micRequest = true;
+-        try {
+-            // Permission is only requested from this explicit user action.
+-            const stream = await navigator.mediaDevices.getUserMedia({audio: {
+-                channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+-            }, video: false});
+-            if (!this.wanted || generation !== this.generation || !this.sender) { stream.getTracks().forEach(t => t.stop()); return; }
+-            this.microphone = stream;
+-            const track = stream.getAudioTracks()[0];
+-            await this.sender.replaceTrack(track);
+-            if (!this.wanted || generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); return; }
+-            const parameters = this.sender.getParameters();
+-            if (parameters.encodings.length) {
+-                parameters.encodings.forEach(encoding => { encoding.maxBitrate = 32000; });
+-                await this.sender.setParameters(parameters).catch(() => undefined);
++        const revision = ++this.micRevision;
++        const settings = {...this.settings};
++        const sender = this.sender;
++        const current = () => this.wanted && this.micWanted && generation === this.generation && revision === this.micRevision;
++        this.micOperation = this.micOperation.catch(() => undefined).then(async () => {
++            if (!current() || !sender) return;
++            let capture: MicrophoneCapture | undefined;
++            try {
++                capture = await captureMicrophone(settings, current, (error) => {
++                    if (this.wanted && generation === this.generation && !this.state.muted) this.update({error});
++                });
++                if (!current()) return;
++                await sender.replaceTrack(capture.track);
++                if (!current()) return;
++                const previous = this.microphone;
++                this.microphone = capture; this.analyser = capture.analyser;
++                previous?.close();
++                capture.rawTrack.onended = () => { if (this.microphone === capture) this.mute(); };
++                this.update({muted: false, error: capture.warning});
++                this.sendState();
++                window.dispatchEvent(new Event('partylan:audio-devices-changed'));
++                const parameters = sender.getParameters();
++                if (parameters.encodings.length) {
++                    parameters.encodings.forEach(encoding => { encoding.maxBitrate = 32000; });
++                    await sender.setParameters(parameters).catch(() => undefined);
++                }
++            } catch {
++                if (current()) {
++                    if (this.microphone) this.update({error: '麦克风切换失败，仍在使用当前设备'});
++                    else {
++                        this.micWanted = false;
++                        this.update({muted: true, error: '麦克风不可用，请检查权限或设备；仍可收听'});
++                        this.sendState();
++                    }
++                }
++            } finally {
++                if (capture && capture !== this.microphone) capture.close();
+             }
+-            if (!this.wanted || generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); return; }
+-            track.onended = () => { if (generation === this.generation) this.mute(); };
+-            try {
+-                this.context = new AudioContext();
+-                this.analyser = this.context.createAnalyser();
+-                this.analyser.fftSize = 256;
+-                this.context.createMediaStreamSource(stream).connect(this.analyser);
+-                await this.context.resume();
+-            } catch { /* Speech indicators are optional; the microphone still works. */ }
+-            if (!this.wanted || generation !== this.generation) return;
+-            this.update({muted: false, error: ''}); this.sendState();
+-        } catch {
+-            if (generation === this.generation) {
+-                this.mute(); this.update({error: '麦克风不可用，请检查权限或设备；仍可收听'});
++        });
++        return this.micOperation;
++    }
++    private restartMicrophone() {
++        if (this.micWanted && this.state.status === 'connected') void this.requestMicrophone();
++    }
++    applySettings(settings: Settings) {
++        const microphoneChanged =
++            settings.audioInputDeviceId !== this.settings.audioInputDeviceId ||
++            settings.noiseSuppression !== this.settings.noiseSuppression;
++        this.settings = settings;
++        this.audio.forEach((element) => void this.applyOutputDevice(element));
++        if (microphoneChanged) void this.restartMicrophone();
++    }
++    private async applyOutputDevice(element: HTMLAudioElement) {
++        const device = this.settings.audioOutputDeviceId || '';
++        if (typeof element.setSinkId !== 'function') {
++            if (device) this.update({error: '当前浏览器不支持选择音频输出设备'});
++            return;
++        }
++        const operation = (this.outputOperations.get(element) || Promise.resolve()).then(async () => {
++            try { await element.setSinkId(device); } catch {
++                if (device !== (this.settings.audioOutputDeviceId || '')) return;
++                this.update({error: '音频输出切换失败，已尝试恢复系统默认设备'});
++                await element.setSinkId('').catch(() => undefined);
+             }
+-        } finally { this.micRequest = false; }
++        });
++        this.outputOperations.set(element, operation);
++        await operation;
+     }
+     private mute() {
+-        this.microphone?.getTracks().forEach(t => t.stop());
+-        this.microphone = undefined;
+-        void this.sender?.replaceTrack(null).catch(() => undefined);
+-        void this.context?.close().catch(() => undefined);
+-        this.context = undefined; this.analyser = undefined;
++        this.micWanted = false; ++this.micRevision;
++        this.microphone?.close(); this.microphone = undefined; this.analyser = undefined;
++        const sender = this.sender;
++        // Serialize detach with pending captures, so a late permission response cannot reopen the microphone.
++        this.micOperation = this.micOperation.catch(() => undefined).then(async () => {
++            await sender?.replaceTrack(null).catch(() => undefined);
++        });
+         this.update({muted: true}); this.sendState();
+     }
+     private applyVolumes() {
+diff --git a/ui/src/voice/rnnoiseWorklet.js b/ui/src/voice/rnnoiseWorklet.js
+new file mode 100644
+--- /dev/null
++++ b/ui/src/voice/rnnoiseWorklet.js
+@@ -0,0 +1,12 @@
++// Derived from @sapphi-red/web-noise-suppressor 0.4.1 (MIT).
++// Local change: report WASM startup success/failure to prevent silent microphones.
++// Full licenses: ui/public/rnnoise-LICENSE.txt.
++var e=/* @__PURE__ */ (e=>typeof require<`u`?require:typeof Proxy<`u`?new Proxy(e,{get:(e,t)=>(typeof require<`u`?require:e)[t]}):e)(function(e){if(typeof require<`u`)return require.apply(this,arguments);throw Error('Calling `require` for "'+e+"\" in an environment that doesn't expose the `require` function. See https://rolldown.rs/in-depth/bundling-cjs#require-external-modules for more details.")});function t(e){"@babel/helpers - typeof";return t=typeof Symbol==`function`&&typeof Symbol.iterator==`symbol`?function(e){return typeof e}:function(e){return e&&typeof Symbol==`function`&&e.constructor===Symbol&&e!==Symbol.prototype?`symbol`:typeof e},t(e)}function n(e,n){if(t(e)!=`object`||!e)return e;var r=e[Symbol.toPrimitive];if(r!==void 0){var i=r.call(e,n||`default`);if(t(i)!=`object`)return i;throw TypeError(`@@toPrimitive must return a primitive value.`)}return(n===`string`?String:Number)(e)}function r(e){var r=n(e,`string`);return t(r)==`symbol`?r:r+``}function i(e,t,n){return(t=r(t))in e?Object.defineProperty(e,t,{value:n,enumerable:!0,configurable:!0,writable:!0}):e[t]=n,e}
++/**
++* @shiguredo/rnnoise-wasm
++* SIMD-accelerated WebAssembly build of RNNoise
++* @version: 2022.2.0
++* @author: Shiguredo Inc.
++* @license: Apache-2.0
++**/
++const a=async()=>WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));var o=(()=>{var t=import.meta.url;return(function(n){n=n||{};var n=n===void 0?{}:n,r=Object.assign,i,a;n.ready=new Promise(function(e,t){i=e,a=t}),Object.getOwnPropertyDescriptor(n.ready,`_rnnoise_process_frame`)||(Object.defineProperty(n.ready,"_rnnoise_process_frame",{configurable:!0,get:function(){U(`You are getting _rnnoise_process_frame on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_rnnoise_process_frame",{configurable:!0,set:function(){U(`You are setting _rnnoise_process_frame on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_rnnoise_destroy`)||(Object.defineProperty(n.ready,"_rnnoise_destroy",{configurable:!0,get:function(){U(`You are getting _rnnoise_destroy on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_rnnoise_destroy",{configurable:!0,set:function(){U(`You are setting _rnnoise_destroy on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_rnnoise_create`)||(Object.defineProperty(n.ready,"_rnnoise_create",{configurable:!0,get:function(){U(`You are getting _rnnoise_create on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_rnnoise_create",{configurable:!0,set:function(){U(`You are setting _rnnoise_create on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_rnnoise_get_frame_size`)||(Object.defineProperty(n.ready,"_rnnoise_get_frame_size",{configurable:!0,get:function(){U(`You are getting _rnnoise_get_frame_size on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_rnnoise_get_frame_size",{configurable:!0,set:function(){U(`You are setting _rnnoise_get_frame_size on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_rnnoise_model_from_string`)||(Object.defineProperty(n.ready,"_rnnoise_model_from_string",{configurable:!0,get:function(){U(`You are getting _rnnoise_model_from_string on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_rnnoise_model_from_string",{configurable:!0,set:function(){U(`You are setting _rnnoise_model_from_string on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_rnnoise_model_free`)||(Object.defineProperty(n.ready,"_rnnoise_model_free",{configurable:!0,get:function(){U(`You are getting _rnnoise_model_free on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_rnnoise_model_free",{configurable:!0,set:function(){U(`You are setting _rnnoise_model_free on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_malloc`)||(Object.defineProperty(n.ready,"_malloc",{configurable:!0,get:function(){U(`You are getting _malloc on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_malloc",{configurable:!0,set:function(){U(`You are setting _malloc on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_free`)||(Object.defineProperty(n.ready,"_free",{configurable:!0,get:function(){U(`You are getting _free on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_free",{configurable:!0,set:function(){U(`You are setting _free on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`_fflush`)||(Object.defineProperty(n.ready,"_fflush",{configurable:!0,get:function(){U(`You are getting _fflush on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"_fflush",{configurable:!0,set:function(){U(`You are setting _fflush on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}})),Object.getOwnPropertyDescriptor(n.ready,`onRuntimeInitialized`)||(Object.defineProperty(n.ready,"onRuntimeInitialized",{configurable:!0,get:function(){U(`You are getting onRuntimeInitialized on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}),Object.defineProperty(n.ready,"onRuntimeInitialized",{configurable:!0,set:function(){U(`You are setting onRuntimeInitialized on the Promise object, instead of the instance. Use .then() to get called back with the instance, see the MODULARIZE docs in src/settings.js`)}}));var o=r({},n),s=!0,c=typeof importScripts==`function`,l=typeof process==`object`&&typeof process.versions==`object`&&typeof process.versions.node==`string`,u=!s&&!l&&!c;if(n.ENVIRONMENT)throw Error(`Module.ENVIRONMENT has been deprecated. To force the environment, use the ENVIRONMENT compile-time option (for example, -s ENVIRONMENT=web or -s ENVIRONMENT=node)`);var d=``;function f(e){return n.locateFile?n.locateFile(e,d):d+e}var p,m,h,g,_,v;if(l){if(typeof process!=`object`||typeof e!=`function`)throw Error(`not compiled for this environment (did you build to HTML and try to run it not on the web, or set ENVIRONMENT to something - like node - and run it someplace else - like on the web?)`);d=c?e(`path`).dirname(d)+`/`:__dirname+`/`,v=function(){_||(g=e(`fs`),_=e(`path`))},p=function(e,t){return v(),e=_.normalize(e),g.readFileSync(e,t?null:`utf8`)},h=function(e){var t=p(e,!0);return t.buffer||(t=new Uint8Array(t)),w(t.buffer),t},m=function(e,t,n){v(),e=_.normalize(e),g.readFile(e,function(e,r){e?n(e):t(r.buffer)})},process.argv.length>1&&process.argv[1].replace(/\\/g,`/`),process.argv.slice(2),process.on(`uncaughtException`,function(e){if(!(e instanceof Ce))throw e}),process.on(`unhandledRejection`,function(e){throw e}),n.inspect=function(){return`[Emscripten Module object]`}}else if(u)throw Error(`not compiled for this environment (did you build to HTML and try to run it not on the web, or set ENVIRONMENT to something - like node - and run it someplace else - like on the web?)`);else if(s||c)c?d=self.location.href:typeof document<`u`&&document.currentScript&&(d=document.currentScript.src),t&&(d=t),d=d.indexOf(`blob:`)===0?``:d.substr(0,d.replace(/[?#].*/,``).lastIndexOf(`/`)+1),p=function(e){var t=new XMLHttpRequest;return t.open(`GET`,e,!1),t.send(null),t.responseText},c&&(h=function(e){var t=new XMLHttpRequest;return t.open(`GET`,e,!1),t.responseType=`arraybuffer`,t.send(null),new Uint8Array(t.response)}),m=function(e,t,n){var r=new XMLHttpRequest;r.open(`GET`,e,!0),r.responseType=`arraybuffer`,r.onload=function(){if(r.status==200||r.status==0&&r.response){t(r.response);return}n()},r.onerror=n,r.send(null)};else throw Error(`environment detection error`);n.print||console.log.bind(console);var y=n.printErr||console.warn.bind(console);r(n,o),o=null,n.arguments,Object.getOwnPropertyDescriptor(n,`arguments`)||Object.defineProperty(n,"arguments",{configurable:!0,get:function(){U(`Module.arguments has been replaced with plain arguments_ (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),n.thisProgram,Object.getOwnPropertyDescriptor(n,`thisProgram`)||Object.defineProperty(n,"thisProgram",{configurable:!0,get:function(){U(`Module.thisProgram has been replaced with plain thisProgram (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),n.quit,Object.getOwnPropertyDescriptor(n,`quit`)||Object.defineProperty(n,"quit",{configurable:!0,get:function(){U(`Module.quit has been replaced with plain quit_ (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),w(n.memoryInitializerPrefixURL===void 0,`Module.memoryInitializerPrefixURL option was removed, use Module.locateFile instead`),w(n.pthreadMainPrefixURL===void 0,`Module.pthreadMainPrefixURL option was removed, use Module.locateFile instead`),w(n.cdInitializerPrefixURL===void 0,`Module.cdInitializerPrefixURL option was removed, use Module.locateFile instead`),w(n.filePackagePrefixURL===void 0,`Module.filePackagePrefixURL option was removed, use Module.locateFile instead`),w(n.read===void 0,`Module.read option was removed (modify read_ in JS)`),w(n.readAsync===void 0,`Module.readAsync option was removed (modify readAsync in JS)`),w(n.readBinary===void 0,`Module.readBinary option was removed (modify readBinary in JS)`),w(n.setWindowTitle===void 0,`Module.setWindowTitle option was removed (modify setWindowTitle in JS)`),w(n.TOTAL_MEMORY===void 0,`Module.TOTAL_MEMORY has been renamed Module.INITIAL_MEMORY`),Object.getOwnPropertyDescriptor(n,`read`)||Object.defineProperty(n,"read",{configurable:!0,get:function(){U(`Module.read has been replaced with plain read_ (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),Object.getOwnPropertyDescriptor(n,`readAsync`)||Object.defineProperty(n,"readAsync",{configurable:!0,get:function(){U(`Module.readAsync has been replaced with plain readAsync (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),Object.getOwnPropertyDescriptor(n,`readBinary`)||Object.defineProperty(n,"readBinary",{configurable:!0,get:function(){U(`Module.readBinary has been replaced with plain readBinary (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),Object.getOwnPropertyDescriptor(n,`setWindowTitle`)||Object.defineProperty(n,"setWindowTitle",{configurable:!0,get:function(){U(`Module.setWindowTitle has been replaced with plain setWindowTitle (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),w(!u,"shell environment detected but not enabled at build time.  Add 'shell' to `-s ENVIRONMENT` to enable.");function b(e){b.shown||(b.shown={}),b.shown[e]||(b.shown[e]=1,y(e))}var x;n.wasmBinary&&(x=n.wasmBinary),Object.getOwnPropertyDescriptor(n,`wasmBinary`)||Object.defineProperty(n,"wasmBinary",{configurable:!0,get:function(){U(`Module.wasmBinary has been replaced with plain wasmBinary (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),n.noExitRuntime,Object.getOwnPropertyDescriptor(n,`noExitRuntime`)||Object.defineProperty(n,"noExitRuntime",{configurable:!0,get:function(){U(`Module.noExitRuntime has been replaced with plain noExitRuntime (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),typeof WebAssembly!=`object`&&U(`no native wasm support detected`);var S,C=!1;function w(e,t){e||U(`Assertion failed`+(t?`: `+t:``))}var ee=typeof TextDecoder<`u`?new TextDecoder(`utf8`):void 0;function te(e,t,n){for(var r=t+n,i=t;e[i]&&!(i>=r);)++i;if(i-t>16&&e.subarray&&ee)return ee.decode(e.subarray(t,i));for(var a=``;t<i;){var o=e[t++];if(!(o&128)){a+=String.fromCharCode(o);continue}var s=e[t++]&63;if((o&224)==192){a+=String.fromCharCode((o&31)<<6|s);continue}var c=e[t++]&63;if((o&240)==224?o=(o&15)<<12|s<<6|c:((o&248)!=240&&b(`Invalid UTF-8 leading byte 0x`+o.toString(16)+` encountered when deserializing a UTF-8 string in wasm memory to a JS string!`),o=(o&7)<<18|s<<12|c<<6|e[t++]&63),o<65536)a+=String.fromCharCode(o);else{var l=o-65536;a+=String.fromCharCode(55296|l>>10,56320|l&1023)}}return a}function T(e,t){return e?te(D,e,t):``}typeof TextDecoder<`u`&&new TextDecoder(`utf-16le`);function ne(e,t){return e%t>0&&(e+=t-e%t),e}var E,D,O,k;function A(e){E=e,n.HEAP8=new Int8Array(e),n.HEAP16=new Int16Array(e),n.HEAP32=O=new Int32Array(e),n.HEAPU8=D=new Uint8Array(e),n.HEAPU16=new Uint16Array(e),n.HEAPU32=k=new Uint32Array(e),n.HEAPF32=new Float32Array(e),n.HEAPF64=new Float64Array(e)}var j=5242880;n.TOTAL_STACK&&w(j===n.TOTAL_STACK,`the stack size can no longer be determined at runtime`);var M=n.INITIAL_MEMORY||16777216;Object.getOwnPropertyDescriptor(n,`INITIAL_MEMORY`)||Object.defineProperty(n,"INITIAL_MEMORY",{configurable:!0,get:function(){U(`Module.INITIAL_MEMORY has been replaced with plain INITIAL_MEMORY (the initial value can be provided on Module, but after startup the value is only looked for on a local variable of that name)`)}}),w(M>=j,`INITIAL_MEMORY should be larger than TOTAL_STACK, was `+M+`! (TOTAL_STACK=`+j+`)`),w(typeof Int32Array<`u`&&typeof Float64Array<`u`&&Int32Array.prototype.subarray!==void 0&&Int32Array.prototype.set!==void 0,`JS engine does not provide full typed array support`),w(!n.wasmMemory,"Use of `wasmMemory` detected.  Use -s IMPORTED_MEMORY to define wasmMemory externally"),w(M==16777216,`Detected runtime INITIAL_MEMORY setting.  Use -s IMPORTED_MEMORY to define wasmMemory dynamically`);var N;function P(){var e=Z();w(!(e&3)),O[e+4>>2]=34821223,O[e+8>>2]=2310721022,O[0]=1668509029}function F(){if(!C){var e=Z(),t=k[e+4>>2],n=k[e+8>>2];(t!=34821223||n!=2310721022)&&U(`Stack overflow! Stack cookie has been overwritten, expected hex dwords 0x89BACDFE and 0x2135467, but received 0x`+n.toString(16)+` 0x`+t.toString(16)),O[0]!==1668509029&&U(`Runtime error: The application has corrupted its heap memory area (address zero)!`)}}(function(){var e=/* @__PURE__ */ new Int16Array(1),t=new Int8Array(e.buffer);if(e[0]=25459,t[0]!==115||t[1]!==99)throw`Runtime error: expected the system to be little-endian! (Run with -s SUPPORT_BIG_ENDIAN=1 to bypass)`})();var I=[],L=[],re=[],R=!1;function ie(){if(n.preRun)for(typeof n.preRun==`function`&&(n.preRun=[n.preRun]);n.preRun.length;)se(n.preRun.shift());Y(I)}function ae(){F(),w(!R),R=!0,Y(L)}function oe(){if(F(),n.postRun)for(typeof n.postRun==`function`&&(n.postRun=[n.postRun]);n.postRun.length;)le(n.postRun.shift());Y(re)}function se(e){I.unshift(e)}function ce(e){L.unshift(e)}function le(e){re.unshift(e)}w(Math.imul,`This browser does not support Math.imul(), build with LEGACY_VM_SUPPORT or POLYFILL_OLD_MATH_FUNCTIONS to add in a polyfill`),w(Math.fround,`This browser does not support Math.fround(), build with LEGACY_VM_SUPPORT or POLYFILL_OLD_MATH_FUNCTIONS to add in a polyfill`),w(Math.clz32,`This browser does not support Math.clz32(), build with LEGACY_VM_SUPPORT or POLYFILL_OLD_MATH_FUNCTIONS to add in a polyfill`),w(Math.trunc,`This browser does not support Math.trunc(), build with LEGACY_VM_SUPPORT or POLYFILL_OLD_MATH_FUNCTIONS to add in a polyfill`);var z=0,B=null,V=null,H={};function ue(e){z++,n.monitorRunDependencies&&n.monitorRunDependencies(z),e?(w(!H[e]),H[e]=1,B===null&&typeof setInterval<`u`&&(B=setInterval(function(){if(C){clearInterval(B),B=null;return}var e=!1;for(var t in H)e||(e=!0,y(`still waiting on run dependencies:`)),y(`dependency: `+t);e&&y(`(end of list)`)},1e4))):y(`warning: run dependency added without ID`)}function de(e){if(z--,n.monitorRunDependencies&&n.monitorRunDependencies(z),e?(w(H[e]),delete H[e]):y(`warning: run dependency removed without ID`),z==0&&(B!==null&&(clearInterval(B),B=null),V)){var t=V;V=null,t()}}n.preloadedImages={},n.preloadedAudios={};function U(e){n.onAbort&&n.onAbort(e),e=`Aborted(`+e+`)`,y(e),C=!0;var t=new WebAssembly.RuntimeError(e);throw a(t),t}var W={error:function(){U(`Filesystem support (FS) was not included. The problem is that you are using files from JS, but files were not used from C/C++, so filesystem support was not auto-included. You can force-include filesystem support with  -s FORCE_FILESYSTEM=1`)},init:function(){W.error()},createDataFile:function(){W.error()},createPreloadedFile:function(){W.error()},createLazyFile:function(){W.error()},open:function(){W.error()},mkdev:function(){W.error()},registerDevice:function(){W.error()},analyzePath:function(){W.error()},loadFilesFromDB:function(){W.error()},ErrnoError:function(){W.error()}};n.FS_createDataFile=W.createDataFile,n.FS_createPreloadedFile=W.createPreloadedFile;var fe=`data:application/octet-stream;base64,`;function G(e){return e.startsWith(fe)}function K(e){return e.startsWith(`file://`)}function q(e,t){return function(){var r=e,i=t;return t||(i=n.asm),w(R,"native function `"+r+"` called before runtime initialization"),w(!0,"native function `"+r+"` called after runtime exit (use NO_EXIT_RUNTIME to keep it alive after main() exits)"),i[e]||w(i[e],"exported native function `"+r+"` not found"),i[e].apply(null,arguments)}}var J;n.locateFile?(J=`rnnoise.wasm`,G(J)||(J=f(J))):J=new URL(`rnnoise.wasm`,import.meta.url).toString();function pe(e){try{if(e==J&&x)return new Uint8Array(x);if(h)return h(e);throw`both async and sync fetching of the wasm failed`}catch(e){U(e)}}function me(){if(!x&&(s||c)){if(typeof fetch==`function`&&!K(J))return fetch(J,{credentials:`same-origin`}).then(function(e){if(!e.ok)throw`failed to load wasm binary file at '`+J+`'`;return e.arrayBuffer()}).catch(function(){return pe(J)});if(m)return new Promise(function(e,t){m(J,function(t){e(new Uint8Array(t))},t)})}return Promise.resolve().then(function(){return pe(J)})}function he(){var e={env:xe,wasi_snapshot_preview1:xe};function t(e,t){var r=e.exports;n.asm=r,S=n.asm.memory,w(S,`memory not found in wasm exports`),A(S.buffer),N=n.asm.__indirect_function_table,w(N,`table not found in wasm exports`),ce(n.asm.__wasm_call_ctors),de(`wasm-instantiate`)}ue(`wasm-instantiate`);var r=n;function i(e){w(n===r,`the Module object should not be replaced during async compilation - perhaps the order of HTML elements is wrong?`),r=null,t(e.instance)}function o(t){return me().then(function(t){return WebAssembly.instantiate(t,e)}).then(function(e){return e}).then(t,function(e){y(`failed to asynchronously prepare wasm: `+e),K(J)&&y(`warning: Loading from a file URI (`+J+`) is not supported in most browsers. See https://emscripten.org/docs/getting_started/FAQ.html#how-do-i-run-a-local-webserver-for-testing-why-does-my-program-stall-in-downloading-or-preparing`),U(e)})}function s(){return!x&&typeof WebAssembly.instantiateStreaming==`function`&&!G(J)&&!K(J)&&typeof fetch==`function`?fetch(J,{credentials:`same-origin`}).then(function(t){return WebAssembly.instantiateStreaming(t,e).then(i,function(e){return y(`wasm streaming compile failed: `+e),y(`falling back to ArrayBuffer instantiation`),o(i)})}):o(i)}if(n.instantiateWasm)try{return n.instantiateWasm(e,t)}catch(e){return y(`Module.instantiateWasm callback failed with error: `+e),!1}return s().catch(a),{}}function Y(e){for(;e.length>0;){var t=e.shift();if(typeof t==`function`){t(n);continue}var r=t.func;typeof r==`number`?t.arg===void 0?ge(r)():ge(r)(t.arg):r(t.arg===void 0?null:t.arg)}}var X=[];function ge(e){var t=X[e];return t||(e>=X.length&&(X.length=e+1),X[e]=t=N.get(e)),w(N.get(e)==t,`JavaScript-side Wasm function table mirror is out of date!`),t}function _e(e,t,n,r){U(`Assertion failed: `+T(e)+`, at: `+[t?T(t):`unknown filename`,n,r?T(r):`unknown function`])}function ve(e,t,n){D.copyWithin(e,t,t+n)}function ye(e){try{return S.grow(e-E.byteLength+65535>>>16),A(S.buffer),1}catch(t){y(`emscripten_realloc_buffer: Attempted to grow heap from `+E.byteLength+` bytes to `+e+` bytes, but got error: `+t)}}function be(e){var t=D.length;e>>>=0,w(e>t);var n=2147483648;if(e>n)return y(`Cannot enlarge memory, asked to go up to `+e+` bytes, but the limit is `+n+` bytes!`),!1;for(var r=1;r<=4;r*=2){var i=t*(1+.2/r);i=Math.min(i,e+100663296);var a=Math.min(n,ne(Math.max(e,i),65536));if(ye(a))return!0}return y(`Failed to grow the heap from `+t+` bytes to `+a+` bytes, not enough memory!`),!1}var xe={__assert_fail:_e,emscripten_memcpy_big:ve,emscripten_resize_heap:be};he(),n.___wasm_call_ctors=q(`__wasm_call_ctors`),n._rnnoise_get_frame_size=q(`rnnoise_get_frame_size`),n._rnnoise_create=q(`rnnoise_create`),n._rnnoise_destroy=q(`rnnoise_destroy`),n._rnnoise_process_frame=q(`rnnoise_process_frame`),n._rnnoise_model_free=q(`rnnoise_model_free`),n._rnnoise_model_from_string=q(`rnnoise_model_from_string`),n.___errno_location=q(`__errno_location`),n._fflush=q(`fflush`);var Se=n._emscripten_stack_init=function(){return(Se=n._emscripten_stack_init=n.asm.emscripten_stack_init).apply(null,arguments)};n._emscripten_stack_get_free=function(){return(n._emscripten_stack_get_free=n.asm.emscripten_stack_get_free).apply(null,arguments)};var Z=n._emscripten_stack_get_end=function(){return(Z=n._emscripten_stack_get_end=n.asm.emscripten_stack_get_end).apply(null,arguments)};n.stackSave=q(`stackSave`),n.stackRestore=q(`stackRestore`),n.stackAlloc=q(`stackAlloc`),n._malloc=q(`malloc`),n._free=q(`free`),Object.getOwnPropertyDescriptor(n,`intArrayFromString`)||(n.intArrayFromString=function(){U(`'intArrayFromString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`intArrayToString`)||(n.intArrayToString=function(){U(`'intArrayToString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`ccall`)||(n.ccall=function(){U(`'ccall' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`cwrap`)||(n.cwrap=function(){U(`'cwrap' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setValue`)||(n.setValue=function(){U(`'setValue' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getValue`)||(n.getValue=function(){U(`'getValue' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`allocate`)||(n.allocate=function(){U(`'allocate' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`UTF8ArrayToString`)||(n.UTF8ArrayToString=function(){U(`'UTF8ArrayToString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`UTF8ToString`)||(n.UTF8ToString=function(){U(`'UTF8ToString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stringToUTF8Array`)||(n.stringToUTF8Array=function(){U(`'stringToUTF8Array' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stringToUTF8`)||(n.stringToUTF8=function(){U(`'stringToUTF8' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`lengthBytesUTF8`)||(n.lengthBytesUTF8=function(){U(`'lengthBytesUTF8' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stackTrace`)||(n.stackTrace=function(){U(`'stackTrace' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addOnPreRun`)||(n.addOnPreRun=function(){U(`'addOnPreRun' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addOnInit`)||(n.addOnInit=function(){U(`'addOnInit' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addOnPreMain`)||(n.addOnPreMain=function(){U(`'addOnPreMain' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addOnExit`)||(n.addOnExit=function(){U(`'addOnExit' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addOnPostRun`)||(n.addOnPostRun=function(){U(`'addOnPostRun' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeStringToMemory`)||(n.writeStringToMemory=function(){U(`'writeStringToMemory' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeArrayToMemory`)||(n.writeArrayToMemory=function(){U(`'writeArrayToMemory' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeAsciiToMemory`)||(n.writeAsciiToMemory=function(){U(`'writeAsciiToMemory' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addRunDependency`)||(n.addRunDependency=function(){U(`'addRunDependency' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`removeRunDependency`)||(n.removeRunDependency=function(){U(`'removeRunDependency' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`FS_createFolder`)||(n.FS_createFolder=function(){U(`'FS_createFolder' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`FS_createPath`)||(n.FS_createPath=function(){U(`'FS_createPath' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`FS_createDataFile`)||(n.FS_createDataFile=function(){U(`'FS_createDataFile' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`FS_createPreloadedFile`)||(n.FS_createPreloadedFile=function(){U(`'FS_createPreloadedFile' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`FS_createLazyFile`)||(n.FS_createLazyFile=function(){U(`'FS_createLazyFile' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`FS_createLink`)||(n.FS_createLink=function(){U(`'FS_createLink' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`FS_createDevice`)||(n.FS_createDevice=function(){U(`'FS_createDevice' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`FS_unlink`)||(n.FS_unlink=function(){U(`'FS_unlink' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ). Alternatively, forcing filesystem support (-s FORCE_FILESYSTEM=1) can export this for you`)}),Object.getOwnPropertyDescriptor(n,`getLEB`)||(n.getLEB=function(){U(`'getLEB' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getFunctionTables`)||(n.getFunctionTables=function(){U(`'getFunctionTables' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`alignFunctionTables`)||(n.alignFunctionTables=function(){U(`'alignFunctionTables' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerFunctions`)||(n.registerFunctions=function(){U(`'registerFunctions' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`addFunction`)||(n.addFunction=function(){U(`'addFunction' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`removeFunction`)||(n.removeFunction=function(){U(`'removeFunction' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getFuncWrapper`)||(n.getFuncWrapper=function(){U(`'getFuncWrapper' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`prettyPrint`)||(n.prettyPrint=function(){U(`'prettyPrint' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`dynCall`)||(n.dynCall=function(){U(`'dynCall' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getCompilerSetting`)||(n.getCompilerSetting=function(){U(`'getCompilerSetting' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`print`)||(n.print=function(){U(`'print' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`printErr`)||(n.printErr=function(){U(`'printErr' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getTempRet0`)||(n.getTempRet0=function(){U(`'getTempRet0' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setTempRet0`)||(n.setTempRet0=function(){U(`'setTempRet0' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`callMain`)||(n.callMain=function(){U(`'callMain' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`abort`)||(n.abort=function(){U(`'abort' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`keepRuntimeAlive`)||(n.keepRuntimeAlive=function(){U(`'keepRuntimeAlive' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`zeroMemory`)||(n.zeroMemory=function(){U(`'zeroMemory' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stringToNewUTF8`)||(n.stringToNewUTF8=function(){U(`'stringToNewUTF8' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setFileTime`)||(n.setFileTime=function(){U(`'setFileTime' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`emscripten_realloc_buffer`)||(n.emscripten_realloc_buffer=function(){U(`'emscripten_realloc_buffer' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`ENV`)||(n.ENV=function(){U(`'ENV' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`withStackSave`)||(n.withStackSave=function(){U(`'withStackSave' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`ERRNO_CODES`)||(n.ERRNO_CODES=function(){U(`'ERRNO_CODES' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`ERRNO_MESSAGES`)||(n.ERRNO_MESSAGES=function(){U(`'ERRNO_MESSAGES' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setErrNo`)||(n.setErrNo=function(){U(`'setErrNo' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`inetPton4`)||(n.inetPton4=function(){U(`'inetPton4' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`inetNtop4`)||(n.inetNtop4=function(){U(`'inetNtop4' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`inetPton6`)||(n.inetPton6=function(){U(`'inetPton6' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`inetNtop6`)||(n.inetNtop6=function(){U(`'inetNtop6' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`readSockaddr`)||(n.readSockaddr=function(){U(`'readSockaddr' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeSockaddr`)||(n.writeSockaddr=function(){U(`'writeSockaddr' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`DNS`)||(n.DNS=function(){U(`'DNS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getHostByName`)||(n.getHostByName=function(){U(`'getHostByName' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`GAI_ERRNO_MESSAGES`)||(n.GAI_ERRNO_MESSAGES=function(){U(`'GAI_ERRNO_MESSAGES' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`Protocols`)||(n.Protocols=function(){U(`'Protocols' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`Sockets`)||(n.Sockets=function(){U(`'Sockets' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getRandomDevice`)||(n.getRandomDevice=function(){U(`'getRandomDevice' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`traverseStack`)||(n.traverseStack=function(){U(`'traverseStack' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`convertFrameToPC`)||(n.convertFrameToPC=function(){U(`'convertFrameToPC' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`UNWIND_CACHE`)||(n.UNWIND_CACHE=function(){U(`'UNWIND_CACHE' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`saveInUnwindCache`)||(n.saveInUnwindCache=function(){U(`'saveInUnwindCache' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`convertPCtoSourceLocation`)||(n.convertPCtoSourceLocation=function(){U(`'convertPCtoSourceLocation' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`readAsmConstArgsArray`)||(n.readAsmConstArgsArray=function(){U(`'readAsmConstArgsArray' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`readAsmConstArgs`)||(n.readAsmConstArgs=function(){U(`'readAsmConstArgs' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`mainThreadEM_ASM`)||(n.mainThreadEM_ASM=function(){U(`'mainThreadEM_ASM' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`jstoi_q`)||(n.jstoi_q=function(){U(`'jstoi_q' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`jstoi_s`)||(n.jstoi_s=function(){U(`'jstoi_s' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getExecutableName`)||(n.getExecutableName=function(){U(`'getExecutableName' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`listenOnce`)||(n.listenOnce=function(){U(`'listenOnce' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`autoResumeAudioContext`)||(n.autoResumeAudioContext=function(){U(`'autoResumeAudioContext' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`dynCallLegacy`)||(n.dynCallLegacy=function(){U(`'dynCallLegacy' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getDynCaller`)||(n.getDynCaller=function(){U(`'getDynCaller' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`dynCall`)||(n.dynCall=function(){U(`'dynCall' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`callRuntimeCallbacks`)||(n.callRuntimeCallbacks=function(){U(`'callRuntimeCallbacks' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`wasmTableMirror`)||(n.wasmTableMirror=function(){U(`'wasmTableMirror' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setWasmTableEntry`)||(n.setWasmTableEntry=function(){U(`'setWasmTableEntry' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getWasmTableEntry`)||(n.getWasmTableEntry=function(){U(`'getWasmTableEntry' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`handleException`)||(n.handleException=function(){U(`'handleException' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`runtimeKeepalivePush`)||(n.runtimeKeepalivePush=function(){U(`'runtimeKeepalivePush' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`runtimeKeepalivePop`)||(n.runtimeKeepalivePop=function(){U(`'runtimeKeepalivePop' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`callUserCallback`)||(n.callUserCallback=function(){U(`'callUserCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`maybeExit`)||(n.maybeExit=function(){U(`'maybeExit' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`safeSetTimeout`)||(n.safeSetTimeout=function(){U(`'safeSetTimeout' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`asmjsMangle`)||(n.asmjsMangle=function(){U(`'asmjsMangle' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`asyncLoad`)||(n.asyncLoad=function(){U(`'asyncLoad' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`alignMemory`)||(n.alignMemory=function(){U(`'alignMemory' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`mmapAlloc`)||(n.mmapAlloc=function(){U(`'mmapAlloc' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`reallyNegative`)||(n.reallyNegative=function(){U(`'reallyNegative' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`unSign`)||(n.unSign=function(){U(`'unSign' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`reSign`)||(n.reSign=function(){U(`'reSign' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`formatString`)||(n.formatString=function(){U(`'formatString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`PATH`)||(n.PATH=function(){U(`'PATH' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`PATH_FS`)||(n.PATH_FS=function(){U(`'PATH_FS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`SYSCALLS`)||(n.SYSCALLS=function(){U(`'SYSCALLS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`syscallMmap2`)||(n.syscallMmap2=function(){U(`'syscallMmap2' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`syscallMunmap`)||(n.syscallMunmap=function(){U(`'syscallMunmap' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getSocketFromFD`)||(n.getSocketFromFD=function(){U(`'getSocketFromFD' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getSocketAddress`)||(n.getSocketAddress=function(){U(`'getSocketAddress' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`JSEvents`)||(n.JSEvents=function(){U(`'JSEvents' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerKeyEventCallback`)||(n.registerKeyEventCallback=function(){U(`'registerKeyEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`specialHTMLTargets`)||(n.specialHTMLTargets=function(){U(`'specialHTMLTargets' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`maybeCStringToJsString`)||(n.maybeCStringToJsString=function(){U(`'maybeCStringToJsString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`findEventTarget`)||(n.findEventTarget=function(){U(`'findEventTarget' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`findCanvasEventTarget`)||(n.findCanvasEventTarget=function(){U(`'findCanvasEventTarget' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getBoundingClientRect`)||(n.getBoundingClientRect=function(){U(`'getBoundingClientRect' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillMouseEventData`)||(n.fillMouseEventData=function(){U(`'fillMouseEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerMouseEventCallback`)||(n.registerMouseEventCallback=function(){U(`'registerMouseEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerWheelEventCallback`)||(n.registerWheelEventCallback=function(){U(`'registerWheelEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerUiEventCallback`)||(n.registerUiEventCallback=function(){U(`'registerUiEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerFocusEventCallback`)||(n.registerFocusEventCallback=function(){U(`'registerFocusEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillDeviceOrientationEventData`)||(n.fillDeviceOrientationEventData=function(){U(`'fillDeviceOrientationEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerDeviceOrientationEventCallback`)||(n.registerDeviceOrientationEventCallback=function(){U(`'registerDeviceOrientationEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillDeviceMotionEventData`)||(n.fillDeviceMotionEventData=function(){U(`'fillDeviceMotionEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerDeviceMotionEventCallback`)||(n.registerDeviceMotionEventCallback=function(){U(`'registerDeviceMotionEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`screenOrientation`)||(n.screenOrientation=function(){U(`'screenOrientation' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillOrientationChangeEventData`)||(n.fillOrientationChangeEventData=function(){U(`'fillOrientationChangeEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerOrientationChangeEventCallback`)||(n.registerOrientationChangeEventCallback=function(){U(`'registerOrientationChangeEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillFullscreenChangeEventData`)||(n.fillFullscreenChangeEventData=function(){U(`'fillFullscreenChangeEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerFullscreenChangeEventCallback`)||(n.registerFullscreenChangeEventCallback=function(){U(`'registerFullscreenChangeEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerRestoreOldStyle`)||(n.registerRestoreOldStyle=function(){U(`'registerRestoreOldStyle' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`hideEverythingExceptGivenElement`)||(n.hideEverythingExceptGivenElement=function(){U(`'hideEverythingExceptGivenElement' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`restoreHiddenElements`)||(n.restoreHiddenElements=function(){U(`'restoreHiddenElements' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setLetterbox`)||(n.setLetterbox=function(){U(`'setLetterbox' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`currentFullscreenStrategy`)||(n.currentFullscreenStrategy=function(){U(`'currentFullscreenStrategy' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`restoreOldWindowedStyle`)||(n.restoreOldWindowedStyle=function(){U(`'restoreOldWindowedStyle' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`softFullscreenResizeWebGLRenderTarget`)||(n.softFullscreenResizeWebGLRenderTarget=function(){U(`'softFullscreenResizeWebGLRenderTarget' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`doRequestFullscreen`)||(n.doRequestFullscreen=function(){U(`'doRequestFullscreen' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillPointerlockChangeEventData`)||(n.fillPointerlockChangeEventData=function(){U(`'fillPointerlockChangeEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerPointerlockChangeEventCallback`)||(n.registerPointerlockChangeEventCallback=function(){U(`'registerPointerlockChangeEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerPointerlockErrorEventCallback`)||(n.registerPointerlockErrorEventCallback=function(){U(`'registerPointerlockErrorEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`requestPointerLock`)||(n.requestPointerLock=function(){U(`'requestPointerLock' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillVisibilityChangeEventData`)||(n.fillVisibilityChangeEventData=function(){U(`'fillVisibilityChangeEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerVisibilityChangeEventCallback`)||(n.registerVisibilityChangeEventCallback=function(){U(`'registerVisibilityChangeEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerTouchEventCallback`)||(n.registerTouchEventCallback=function(){U(`'registerTouchEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillGamepadEventData`)||(n.fillGamepadEventData=function(){U(`'fillGamepadEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerGamepadEventCallback`)||(n.registerGamepadEventCallback=function(){U(`'registerGamepadEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerBeforeUnloadEventCallback`)||(n.registerBeforeUnloadEventCallback=function(){U(`'registerBeforeUnloadEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`fillBatteryEventData`)||(n.fillBatteryEventData=function(){U(`'fillBatteryEventData' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`battery`)||(n.battery=function(){U(`'battery' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`registerBatteryEventCallback`)||(n.registerBatteryEventCallback=function(){U(`'registerBatteryEventCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setCanvasElementSize`)||(n.setCanvasElementSize=function(){U(`'setCanvasElementSize' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getCanvasElementSize`)||(n.getCanvasElementSize=function(){U(`'getCanvasElementSize' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`demangle`)||(n.demangle=function(){U(`'demangle' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`demangleAll`)||(n.demangleAll=function(){U(`'demangleAll' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`jsStackTrace`)||(n.jsStackTrace=function(){U(`'jsStackTrace' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stackTrace`)||(n.stackTrace=function(){U(`'stackTrace' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getEnvStrings`)||(n.getEnvStrings=function(){U(`'getEnvStrings' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`checkWasiClock`)||(n.checkWasiClock=function(){U(`'checkWasiClock' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`flush_NO_FILESYSTEM`)||(n.flush_NO_FILESYSTEM=function(){U(`'flush_NO_FILESYSTEM' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeI53ToI64`)||(n.writeI53ToI64=function(){U(`'writeI53ToI64' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeI53ToI64Clamped`)||(n.writeI53ToI64Clamped=function(){U(`'writeI53ToI64Clamped' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeI53ToI64Signaling`)||(n.writeI53ToI64Signaling=function(){U(`'writeI53ToI64Signaling' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeI53ToU64Clamped`)||(n.writeI53ToU64Clamped=function(){U(`'writeI53ToU64Clamped' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`writeI53ToU64Signaling`)||(n.writeI53ToU64Signaling=function(){U(`'writeI53ToU64Signaling' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`readI53FromI64`)||(n.readI53FromI64=function(){U(`'readI53FromI64' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`readI53FromU64`)||(n.readI53FromU64=function(){U(`'readI53FromU64' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`convertI32PairToI53`)||(n.convertI32PairToI53=function(){U(`'convertI32PairToI53' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`convertU32PairToI53`)||(n.convertU32PairToI53=function(){U(`'convertU32PairToI53' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setImmediateWrapped`)||(n.setImmediateWrapped=function(){U(`'setImmediateWrapped' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`clearImmediateWrapped`)||(n.clearImmediateWrapped=function(){U(`'clearImmediateWrapped' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`polyfillSetImmediate`)||(n.polyfillSetImmediate=function(){U(`'polyfillSetImmediate' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`Browser`)||(n.Browser=function(){U(`'Browser' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`funcWrappers`)||(n.funcWrappers=function(){U(`'funcWrappers' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`getFuncWrapper`)||(n.getFuncWrapper=function(){U(`'getFuncWrapper' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`setMainLoop`)||(n.setMainLoop=function(){U(`'setMainLoop' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`wget`)||(n.wget=function(){U(`'wget' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`FS`)||(n.FS=function(){U(`'FS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`MEMFS`)||(n.MEMFS=function(){U(`'MEMFS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`TTY`)||(n.TTY=function(){U(`'TTY' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`PIPEFS`)||(n.PIPEFS=function(){U(`'PIPEFS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`SOCKFS`)||(n.SOCKFS=function(){U(`'SOCKFS' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`_setNetworkCallback`)||(n._setNetworkCallback=function(){U(`'_setNetworkCallback' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`warnOnce`)||(n.warnOnce=function(){U(`'warnOnce' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stackSave`)||(n.stackSave=function(){U(`'stackSave' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stackRestore`)||(n.stackRestore=function(){U(`'stackRestore' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stackAlloc`)||(n.stackAlloc=function(){U(`'stackAlloc' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`AsciiToString`)||(n.AsciiToString=function(){U(`'AsciiToString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stringToAscii`)||(n.stringToAscii=function(){U(`'stringToAscii' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`UTF16ToString`)||(n.UTF16ToString=function(){U(`'UTF16ToString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stringToUTF16`)||(n.stringToUTF16=function(){U(`'stringToUTF16' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`lengthBytesUTF16`)||(n.lengthBytesUTF16=function(){U(`'lengthBytesUTF16' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`UTF32ToString`)||(n.UTF32ToString=function(){U(`'UTF32ToString' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`stringToUTF32`)||(n.stringToUTF32=function(){U(`'stringToUTF32' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`lengthBytesUTF32`)||(n.lengthBytesUTF32=function(){U(`'lengthBytesUTF32' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`allocateUTF8`)||(n.allocateUTF8=function(){U(`'allocateUTF8' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),Object.getOwnPropertyDescriptor(n,`allocateUTF8OnStack`)||(n.allocateUTF8OnStack=function(){U(`'allocateUTF8OnStack' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}),n.writeStackCookie=P,n.checkStackCookie=F,Object.getOwnPropertyDescriptor(n,`ALLOC_NORMAL`)||Object.defineProperty(n,"ALLOC_NORMAL",{configurable:!0,get:function(){U(`'ALLOC_NORMAL' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}}),Object.getOwnPropertyDescriptor(n,`ALLOC_STACK`)||Object.defineProperty(n,"ALLOC_STACK",{configurable:!0,get:function(){U(`'ALLOC_STACK' was not exported. add it to EXPORTED_RUNTIME_METHODS (see the FAQ)`)}});var Q;function Ce(e){this.name=`ExitStatus`,this.message=`Program terminated with exit(`+e+`)`,this.status=e}V=function e(){Q||$(),Q||(V=e)};function we(){Se(),P()}function $(e){if(z>0||(we(),ie(),z>0))return;function t(){Q||(Q=!0,n.calledRun=!0,!C&&(ae(),i(n),n.onRuntimeInitialized&&n.onRuntimeInitialized(),w(!n._main,`compiled without a main, but one is present. if you added it from JS, use Module["onRuntimeInitialized"]`),oe()))}n.setStatus?(n.setStatus(`Running...`),setTimeout(function(){setTimeout(function(){n.setStatus(``)},1),t()},1)):t(),F()}if(n.run=$,n.preInit)for(typeof n.preInit==`function`&&(n.preInit=[n.preInit]);n.preInit.length>0;)n.preInit.pop()();return $(),n.ready})})(),s=class e{constructor(e){i(this,`rnnoiseModule`,void 0),i(this,`frameSize`,void 0),this.rnnoiseModule=e,this.frameSize=e._rnnoise_get_frame_size()}static async load(t={}){let n=await a().then(e=>o({locateFile:(n,r)=>(t.assetsPath!==void 0&&(r=t.assetsPath+`/`),t.wasmFileName===void 0?e?(n=`rnnoise_simd.wasm`,console.debug(`Loads rnnoise-wasm (SIMD ver): `,r+n)):console.debug(`Loads rnnoise-wasm (non SIMD ver): `,r+n):(n=t.wasmFileName,console.debug(`Loads rnnoise-wasm: `,r+n)),r+n)}));return Promise.resolve(new e(n))}static async loadBinary(t){let n=await o({locateFile:e=>e,wasmBinary:t});return new e(n)}createDenoiseState(e){return new c(this.rnnoiseModule,e)}createModel(e){return new l(this.rnnoiseModule,e)}},c=class{constructor(e,t){i(this,`rnnoiseModule`,void 0),i(this,`state`,void 0),i(this,`pcmInputBuf`,void 0),i(this,`pcmOutputBuf`,void 0),i(this,`frameSize`,void 0),i(this,`model`,void 0),this.rnnoiseModule=e,this.model=t,this.frameSize=this.rnnoiseModule._rnnoise_get_frame_size();let n;n=t===void 0?this.rnnoiseModule._rnnoise_create():this.rnnoiseModule._rnnoise_create(t.model);let r=this.rnnoiseModule._malloc(this.frameSize*4),a=this.rnnoiseModule._malloc(this.frameSize*4);if(!n||!r||!a)throw this.destroy(),Error(`Failed to allocate DenoiseState or PCM buffers.`);this.state=n,this.pcmInputBuf=r,this.pcmOutputBuf=a}processFrame(e){if(this.rnnoiseModule===void 0)throw Error(`This denoise state has already been destroyed.`);if(e.length!=this.frameSize)throw Error(`Expected frame size ${this.frameSize}, but got ${e.length}`);let t=this.pcmInputBuf/4,n=this.pcmOutputBuf/4;this.rnnoiseModule.HEAPF32.set(e,t);let r=this.rnnoiseModule._rnnoise_process_frame(this.state,this.pcmOutputBuf,this.pcmInputBuf);return e.set(this.rnnoiseModule.HEAPF32.subarray(n,n+this.frameSize)),r}destroy(){this.rnnoiseModule!==void 0&&(this.rnnoiseModule._rnnoise_destroy(this.state),this.rnnoiseModule._free(this.pcmInputBuf),this.rnnoiseModule._free(this.pcmOutputBuf),this.rnnoiseModule=void 0)}},l=class{constructor(e,t){i(this,`rnnoiseModule`,void 0),i(this,`model`,void 0),this.rnnoiseModule=e;let n=new TextEncoder().encode(t+`\0`),r=e._malloc(n.length);if(e.HEAPU8.subarray(r,r+n.length).set(n),this.model=e._rnnoise_model_from_string(r),e._free(r),!this.model)throw Error(`Failed to create Model from a given model string.`)}free(){this.rnnoiseModule!==void 0&&(this.rnnoiseModule._rnnoise_model_free(this.model),this.rnnoiseModule=void 0)}};const u=e=>{for(let[t,n]of e.entries())e[t]=n*32767},d=e=>{for(let[t,n]of e.entries())e[t]=n/32767},f=e=>{let t=e.createDenoiseState(),n=e=>{u(e),t.processFrame(e),d(e)},r=1920,i=new Float32Array(r),a=0,o=960;return{process:(e,t)=>{if(i.set(e,a),a=(a+128)%r,a===128||a===512||a===1024||a===1536){o=(o+480)%r;let e=i.subarray(o,o+480);n(e)}let s=(a+1280)%r;t.set(i.subarray(s,s+128))},destroy:()=>{t.destroy()}}},p=(e,{bufferSize:t,maxChannels:n})=>{if(e.frameSize!==480)throw Error(`rnnoise frameSize must be 480. (was ${e.frameSize})`);if(t!==128)throw Error(`bufferSize must be 128. (was ${t}).`);let r=Array.from({length:n},()=>f(e));return{process:(e,t)=>{let i=Math.min(e.length,n);for(let n=0;n<i;n++)r[n].process(e[n],t[n])},destroy:()=>{for(let e of r)e.destroy()}}};var m=class extends AudioWorkletProcessor{constructor(e){super(),this.destroyed=!1,this.port.addEventListener(`message`,e=>{e.data===`destroy`&&this.destroy()}),(async()=>{try{let t=await s.loadBinary(e.processorOptions.wasmBinary);this.processor=p(t,{bufferSize:128,maxChannels:e.processorOptions.maxChannels}),this.destroyed?this.destroy():this.port.postMessage(`ready`)}catch(error){this.port.postMessage(`error`)}})()}process(e,t,n){return!this.destroyed&&(e.length===0||!e[0]||e[0]?.length===0||!this.processor||this.processor.process(e[0],t[0]),!0)}destroy(){this.destroyed=!0,this.processor?.destroy(),this.processor=void 0}};registerProcessor(`@sapphi-red/web-noise-suppressor/rnnoise`,m);
+diff --git a/ui/yarn.lock b/ui/yarn.lock
+--- a/ui/yarn.lock
++++ b/ui/yarn.lock
+@@ -556,6 +556,11 @@
+     "@types/estree" "^1.0.0"
+     estree-walker "^2.0.2"
+     picomatch "^4.0.2"
++
++"@sapphi-red/web-noise-suppressor@0.4.1":
++  version "0.4.1"
++  resolved "https://registry.yarnpkg.com/@sapphi-red/web-noise-suppressor/-/web-noise-suppressor-0.4.1.tgz#86a1dda7b4aac51aa4d7de3d85f155bdfcd9a5e3"
++  integrity sha512-hy2GnF079+zi4n9BZUf+GGIQ1IofApAk6rgGMyMQ3soHfz/GKu1pcCsmePyIHVvUuv1LrFudw9BmmBqoOKay5w==
+ 
+ "@svgr/babel-plugin-add-jsx-attribute@8.0.0":
+   version "8.0.0"

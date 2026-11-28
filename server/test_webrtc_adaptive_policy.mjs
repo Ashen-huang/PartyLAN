@@ -359,7 +359,7 @@ test('sustained pressure downshifts within six seconds', () => {
 });
 
 test('browser congestion-control baseline is scoped to the test room', () => {
-  assert.equal(POLICY_VERSION, 'adaptive-per-peer-v11-buffered-45fps');
+  assert.equal(POLICY_VERSION, 'adaptive-per-peer-v12-verified-recovery');
   assert.equal(resolveAdaptiveMode('test', '?adaptive=baseline'), 'browser-bwe-baseline-v1');
   assert.equal(resolveAdaptiveMode('other', '?adaptive=baseline'), POLICY_VERSION);
   assert.equal(resolveAdaptiveMode('test', '?adaptive=custom'), POLICY_VERSION);
@@ -694,7 +694,7 @@ test('dynamic content does not downshift when receiver delivery and capacity rem
   assert.equal(result.state.pressure, 'healthy');
 });
 
-test('static low-bitrate content does not become network pressure or start a recovery probe', () => {
+test('static low-bitrate content can recover with spare capacity without causing a downshift', () => {
   const state = {
     ...createAdaptiveState(0),
     level: 2,
@@ -720,9 +720,9 @@ test('static low-bitrate content does not become network pressure or start a rec
       senderPacketSendDelayMs: 2,
     })),
   );
-  assert.equal(result.decision, null);
-  assert.equal(result.state.level, 2);
-  assert.notEqual(result.state.status, 'probing');
+  assert.equal(result.decision.type, 'probe-commit');
+  assert.equal(result.state.level, 1);
+  assert.notEqual(result.state.pressure, 'network');
 });
 
 test('persistent constrained motion moves through every tier after its settle window', () => {
@@ -1068,7 +1068,8 @@ test('sustained demanding delivery starts a recovery probe only after target-flo
     outboundKbps: 6500,
     availableOutgoingBitrate: 7000000,
   }));
-  const result = evaluateMany(state, samples);
+  let result = {state};
+  for (const sample of samples) {result = evaluateAdaptiveSample(result.state, sample); if (result.decision) break;}
   assert.deepEqual(result.decision, {type: 'probe', fromLevel: 2, toLevel: 1});
   assert.equal(result.state.level, 1);
   assert.equal(result.state.probeFromLevel, 2);
@@ -1116,9 +1117,9 @@ test('a recovery probe commits only with fresh healthy target-capacity evidence'
     receiverDecodedFps: 18,
     receiverIncomingKbps: 3000,
   });
-  result = evaluateMany(baseState, [unchanged(12000), unchanged(14000)]);
-  assert.deepEqual(result.decision, {type: 'probe-rollback', fromLevel: 1, toLevel: 2});
-  assert.equal(result.state.level, 2);
+  result = evaluateMany(baseState, [unchanged(12000), unchanged(14000), unchanged(16000)]);
+  assert.deepEqual(result.decision, {type: 'probe-commit', fromLevel: 2, toLevel: 1});
+  assert.equal(result.state.level, 1);
   assert.equal(result.state.probeFromLevel, null);
 });
 
@@ -1545,7 +1546,7 @@ test('an old repeated receiver report freezes instead of committing or rolling b
   assert.equal(result.decision, null);
   assert.equal(result.state.level, 1);
   assert.equal(result.state.probeFromLevel, 2);
-  assert.equal(result.state.probeValidCount, 1);
+  assert.equal(result.state.probeValidCount, 0);
 });
 
 test('a CPU recovery probe commits only after CPU pressure clears', () => {

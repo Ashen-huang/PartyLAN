@@ -1,0 +1,25 @@
+[Unit]
+Description=PartyLAN passive network and host diagnostics
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /opt/partylan-netdiag/partylan_netdiag.py monitor
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ReadWritePaths=/var/log/partylan-netdiag
+RuntimeDirectory=partylan-netdiag
+RuntimeDirectoryMode=0700
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

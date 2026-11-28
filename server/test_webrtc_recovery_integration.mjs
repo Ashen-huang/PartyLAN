@@ -155,11 +155,11 @@ test('deployed telemetry resource versions and load order are exact', () => {
   assert.ok(subFilter, 'script injection sub_filter must exist');
   const scripts = Array.from(subFilter[1].matchAll(/<script src="\/([^"]+)"><\/script>/g), (match) => match[1]);
   assert.deepEqual(scripts, [
-    'webrtc-stats.js?v=5',
+    'webrtc-stats.js?v=8',
     'webrtc-quality.js?v=2',
-    'webrtc-adaptive.js?v=9',
-    'web-share-audio.js?v=2',
-    'inject.js?v=6.38',
-    'sfu-client.js?v=1.9',
+    'webrtc-adaptive.js?v=11',
+    'web-share-audio.js?v=web-voice-v2-20261106',
+    'inject.js?v=web-audio-v3-20261107',
+    'sfu-client.js?v=1.11',
   ]);
 });

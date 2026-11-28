@@ -1,0 +1,36 @@
+--- a/ui/src/global.css
++++ b/ui/src/global.css
+@@ -22,3 +22,33 @@
+ textarea {
+     font: inherit;
+ }
++
++/* Keep error messages and their dismiss action inside narrow viewports. */
++.notistack-SnackbarContainer {
++    max-width: min(480px, calc(100% - 32px));
++}
++
++.notistack-SnackbarContainer > div,
++.notistack-CollapseWrapper,
++.notistack-Snackbar,
++.notistack-MuiContent {
++    min-width: 0;
++    max-width: 100%;
++}
++
++.notistack-MuiContent {
++    flex-wrap: nowrap;
++}
++
++.notistack-MuiContent > div:first-child {
++    min-width: 0;
++    overflow-wrap: anywhere;
++}
++
++.notistack-MuiContent > div:last-child {
++    flex-shrink: 0;
++}
++
++.notistack-MuiContent .MuiButton-root {
++    color: inherit;
++}

@@ -1,0 +1,13 @@
+{
+  "interface": "auto",
+  "interval_seconds": 5,
+  "ping_interval_seconds": 60,
+  "ping_targets": ["223.5.5.5", "119.29.29.29"],
+  "nominal_egress_mbps": 200,
+  "log_directory": "/var/log/partylan-netdiag",
+  "keep_days": 7,
+  "max_log_mib": 128,
+  "control_url": "http://127.0.0.1:5052/api/rooms",
+  "voice_url": "http://127.0.0.1:5054/health",
+  "web_port": 5060
+}

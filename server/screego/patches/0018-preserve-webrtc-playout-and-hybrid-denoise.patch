@@ -1,0 +1,156 @@
+diff --git a/ui/src/voice/MicrophoneCapture.ts b/ui/src/voice/MicrophoneCapture.ts
+--- a/ui/src/voice/MicrophoneCapture.ts
++++ b/ui/src/voice/MicrophoneCapture.ts
+@@ -17,15 +17,16 @@
+     const percent = voiceGainPercent(settings.microphoneGain);
+     const audio: MediaTrackConstraints = {channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: true};
+     if (settings.audioInputDeviceId) audio.deviceId = {exact: settings.audioInputDeviceId};
+-    const browserCapture = async () => {
++    const capture = async (noiseSuppression: boolean) => {
+         try {
+-            return await navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression: {exact: true}}, video: false});
++            return await navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression: {exact: noiseSuppression}}, video: false});
+         } catch (error) {
+             if (!(error instanceof DOMException) || !['OverconstrainedError', 'NotSupportedError'].includes(error.name)) throw error;
+-            return navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression: true}, video: false});
++            return navigator.mediaDevices.getUserMedia({audio: {...audio, noiseSuppression}, video: false});
+         }
+     };
+-    let stream = mode === 'browser' ? await browserCapture() : await navigator.mediaDevices.getUserMedia({audio, video: false});
++    // RNNoise augments browser suppression instead of disabling the browser DSP.
++    const stream = await capture(mode !== 'off');
+     let context: AudioContext | undefined;
+     let processor: Awaited<ReturnType<typeof createRnnoiseProcessor>> | undefined;
+     let gain: ReturnType<typeof createVoiceGain> | undefined;
+@@ -50,7 +51,7 @@
+         ? '当前浏览器未启用原生降噪' : '';
+     try {
+         check();
+-        let rawTrack = stream.getAudioTracks()[0];
++        const rawTrack = stream.getAudioTracks()[0];
+         if (!rawTrack || rawTrack.readyState !== 'live') throw new Error('No microphone track');
+         let track = rawTrack;
+         let analyser: AnalyserNode | undefined;
+@@ -68,11 +69,6 @@
+                     } catch (error) {
+                         check(); console.warn('RNNoise initialization failed', error);
+                         if (processor) { processor.destroy(); processor.disconnect(); processor = undefined; }
+-                        // Re-capture: changing DSP constraints on a shared existing source is unreliable.
+-                        const replacement = await browserCapture();
+-                        stream.getTracks().forEach(track => track.stop()); stream = replacement; check();
+-                        rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
+-                        source.disconnect(); source = context.createMediaStreamSource(stream);
+                         warning = nativeWarning() || 'AI降噪暂不可用，已使用浏览器降噪';
+                     }
+                 }
+@@ -87,18 +83,12 @@
+                     if (processor) processor.onprocessorerror = () => {
+                         if (closed) return;
+                         processor?.disconnect(); source?.disconnect(); source?.connect(gain!.input);
+-                        void rawTrack.applyConstraints({noiseSuppression: {exact: true}}).then(
+-                            () => { if (!closed) report(rawTrack.getSettings().noiseSuppression === false ? 'AI降噪暂不可用，当前浏览器未启用降噪' : 'AI降噪暂不可用，已切换为浏览器降噪'); },
+-                            () => { if (!closed) report('AI降噪暂不可用，当前浏览器未启用降噪'); }
+-                        );
++                        report(nativeWarning() || 'AI降噪暂不可用，已切换为浏览器降噪');
+                     };
+                 } else disposeProcessing();
+             } catch {
+                 check(); disposeProcessing(); analyser = undefined; track = rawTrack;
+                 if (mode === 'rnnoise') {
+-                    const replacement = await browserCapture();
+-                    stream.getTracks().forEach(track => track.stop()); stream = replacement; check();
+-                    rawTrack = stream.getAudioTracks()[0]; track = rawTrack;
+                     warning = nativeWarning() || 'AI降噪暂不可用，已使用浏览器降噪';
+                 }
+                 if (percent !== 100) warning = [warning, '麦克风增幅暂不可用，当前使用原始音量'].filter(Boolean).join('；');
+diff --git a/ui/src/voice/RoomVoice.tsx b/ui/src/voice/RoomVoice.tsx
+--- a/ui/src/voice/RoomVoice.tsx
++++ b/ui/src/voice/RoomVoice.tsx
+@@ -139,11 +139,11 @@
+         />
+         <TextField select fullWidth id="partylan-noise-mode" label="降噪模式" value={settings.noiseSuppressionMode ?? 'auto'}
+             disabled={settings.noiseSuppression === false}
+-            helperText="自动：手机使用浏览器降噪，电脑使用 RNNoise"
++            helperText="自动：手机原生降噪，电脑原生 + RNNoise"
+             onChange={event => updateSettings({noiseSuppressionMode: event.target.value as Settings['noiseSuppressionMode']})}>
+             <MenuItem value="auto">自动（推荐）</MenuItem>
+             <MenuItem value="browser">浏览器原生（轻量）</MenuItem>
+-            <MenuItem value="rnnoise">RNNoise（AI）</MenuItem>
++            <MenuItem value="rnnoise">RNNoise 增强（原生 + AI）</MenuItem>
+         </TextField>
+         <Typography>麦克风音量 · {settings.microphoneGain ?? 100}%</Typography>
+         <Slider aria-label="麦克风音量" value={settings.microphoneGain ?? 100} min={0} max={300} valueLabelDisplay="auto"
+diff --git a/ui/src/voice/VoicePlayback.ts b/ui/src/voice/VoicePlayback.ts
+--- a/ui/src/voice/VoicePlayback.ts
++++ b/ui/src/voice/VoicePlayback.ts
+@@ -7,6 +7,7 @@
+     factor: number;
+     graph?: {gain: ReturnType<typeof createVoiceGain>; source: MediaStreamAudioSourceNode; destination: MediaStreamAudioDestinationNode};
+     pending?: Promise<void>;
++    puller?: HTMLAudioElement;
+ }
+ 
+ // Boost only remote microphone tracks. The existing audio element still owns sink selection and deafen.
+@@ -19,8 +20,13 @@
+         this.remove(id);
+         this.entries.set(id, {element, stream, factor: 0});
+     }
++    private stopPuller(entry: ReceiverAudio) {
++        entry.puller?.pause(); if (entry.puller) entry.puller.srcObject = null; entry.puller = undefined;
++    }
+     private play(entry: ReceiverAudio) {
+-        void entry.element.play().catch(() => {
++        return entry.element.play().then(() => {
++            if (!entry.graph) this.stopPuller(entry);
++        }).catch(() => {
+             if ([...this.entries.values()].includes(entry)) this.blocked('请点击播放语音以恢复收听');
+         });
+     }
+@@ -57,8 +63,16 @@
+                 };
+             }
+             const context = this.context;
+-            // Invoke resume synchronously within the slider/click gesture.
+-            entry.pending = withAudioTimeout(context.resume()).then(() => {
++            // Chromium's WebRTC decoder needs a playing original-stream renderer.
++            // Replacing its only audio element with a Web Audio stream stops decoded PCM,
++            // even while RTP packets and AudioContext time continue to advance.
++            if (!entry.puller) {
++                const puller = new Audio(); puller.autoplay = true; puller.volume = 0;
++                puller.setAttribute('data-partylan-voice-puller', 'true');
++                puller.srcObject = entry.stream; entry.puller = puller;
++            }
++            // Start the silent original renderer and context within the user gesture.
++            entry.pending = withAudioTimeout(Promise.all([context.resume(), entry.puller.play()])).then(async () => {
+                 if (this.entries.get(id) !== entry || entry.factor <= 1 || this.context !== context) return;
+                 if (context.state !== 'running') throw new Error('Audio enhancement is suspended');
+                 const source = context.createMediaStreamSource(entry.stream);
+@@ -66,11 +80,16 @@
+                 const destination = context.createMediaStreamDestination();
+                 source.connect(gain.input); gain.output.connect(destination);
+                 entry.graph = {source, gain, destination};
+-                entry.element.srcObject = destination.stream; this.play(entry);
++                entry.element.srcObject = destination.stream; await entry.element.play();
+             }).catch(() => {
+-                if (this.entries.get(id) === entry && entry.factor > 1)
++                if (this.entries.get(id) === entry && entry.factor > 1) {
++                    this.detachGraph(entry); entry.element.volume = 1; void this.play(entry);
+                     this.blocked('音频增强未启用，当前使用100%音量；请点击播放语音重试');
+-            }).finally(() => { entry.pending = undefined; });
++                }
++            }).finally(() => {
++                entry.pending = undefined;
++                if (!entry.graph) this.stopPuller(entry);
++            });
+         } catch { this.blocked('当前浏览器无法启用音频增强，当前使用100%音量'); }
+     }
+     async resume() {
+@@ -85,7 +104,7 @@
+     remove(id: string) {
+         const entry = this.entries.get(id);
+         if (!entry) return;
+-        this.entries.delete(id); this.detachGraph(entry, false);
++        this.entries.delete(id); this.detachGraph(entry, false); this.stopPuller(entry);
+         // Only stop our destination tracks; RTCPeerConnection owns original receiver tracks.
+     }
+     close() {
