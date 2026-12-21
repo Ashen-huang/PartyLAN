@@ -117,7 +117,7 @@ class RegisterControlAPITest(unittest.TestCase):
             with mock.patch.object(register, 'resolve_authenticated_user', side_effect=lambda _headers, require_admin=False: "admin"):
                 code,data=self.request('GET',route)
                 self.assertEqual(code,200)
-                self.assertEqual(data['users'],[{'account':'legacy','displayName':'成员','isAdmin':False}])
+                self.assertEqual(data['users'],[{'account':'legacy','displayName':'legacy','isAdmin':False}])
                 self.assertEqual(self.request('POST',reset,dict(payload,account='admin'))[0],403)
                 self.assertEqual(self.request('POST',reset,payload)[0],200)
                 self.assertEqual(self.request('POST','/api/register',{'user':'admin','pass':'test-only'})[0],400)
@@ -173,8 +173,8 @@ class RegisterControlAPITest(unittest.TestCase):
     def test_profile_api_reads_and_updates_only_the_authenticated_account(self):
         status, profile = self.request("GET", "/api/profile")
         self.assertEqual(status, 200)
-        self.assertEqual(profile["displayName"], "成员")
-        self.assertEqual(profile["roomName"], "成员")
+        self.assertEqual(profile["displayName"], "tester")
+        self.assertEqual(profile["roomName"], "tester")
         self.assertIsNone(profile["customRoomName"])
 
         status, saved = self.request(
@@ -191,6 +191,36 @@ class RegisterControlAPITest(unittest.TestCase):
         status, loaded = self.request("GET", "/api/profile")
         self.assertEqual(status, 200)
         self.assertEqual(loaded["roomName"], "周末开黑")
+
+    def test_existing_accounts_use_account_defaults_and_keep_custom_room_names(self):
+        folder = Path(register.PROFILE_DIR)
+        folder.mkdir()
+        (folder / "tester.json").write_text(
+            json.dumps({"version": 1, "displayName": "成员", "roomName": "周末开黑"}), encoding="utf-8"
+        )
+        profile = self.request("GET", "/api/profile")[1]
+        self.assertEqual(profile["displayName"], "tester")
+        self.assertEqual(profile["roomName"], "周末开黑")
+        self.assertEqual(profile["customRoomName"], "周末开黑")
+
+        status, joined = self.request("POST", "/api/presence/join", {
+            "room": "tester", "participantId": "web-owner", "clientType": "web", "origin": "web",
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(joined["participant"]["name"], "tester")
+        with mock.patch.object(register, "resolve_authenticated_user", return_value="legacy"):
+            status, joined = self.request("POST", "/api/presence/join", {
+                "room": "tester", "participantId": "web-member", "clientType": "web",
+            })
+            self.assertEqual(status, 200)
+            self.assertEqual(joined["participant"]["name"], "legacy")
+        self.assertEqual(self.request("GET", "/api/rooms")[1]["rooms"][0]["roomName"], "周末开黑")
+
+        self.assertEqual(self.request("POST", "/api/profile", {"roomName": ""})[1]["roomName"], "tester")
+        state_url = "/api/room-state?room=tester"
+        self.assertEqual(self.request("GET", state_url)[1]["state"]["roomName"], "tester")
+        self.assertEqual(self.request("POST", "/api/profile", {"displayName": "成员"})[0], 200)
+        self.assertEqual(self.request("GET", state_url)[1]["state"]["roomName"], "成员")
 
     def test_legacy_room_name_that_was_the_account_now_follows_the_username(self):
         folder = Path(register.PROFILE_DIR)

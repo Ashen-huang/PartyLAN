@@ -774,7 +774,8 @@ def room_display_name(state):
     if is_valid_username(room_id):
         try:
             profile = read_profile(PROFILE_DIR, room_id)
-            if profile['displayName'] != '成员' or profile['customRoomName'] is not None:
+            if (state.get('origin') == 'web' or profile['customRoomName'] is not None
+                    or profile['displayName'] != room_id):
                 return profile['roomName']
         except OSError:
             pass

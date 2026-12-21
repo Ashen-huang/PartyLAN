@@ -63,7 +63,6 @@ def _validate_name(value, field):
     return value
 
 
-DEFAULT_DISPLAY_NAME = "成员"
 _UNSET = object()
 
 
@@ -78,10 +77,14 @@ def _read_saved_profile(path, username):
     if not data.get("version"):
         # The previous release used the account as both defaults and saved both fields at once.
         data = {key: value for key, value in data.items() if value != username}
+    display_name = data.get("displayName")
+    if data.get("version") == 1 and display_name == "成员":
+        # Version 1 could save the default just by changing the room name.
+        display_name = None
     try:
-        display_name = validate_display_name(data.get("displayName", DEFAULT_DISPLAY_NAME))
+        display_name = validate_display_name(display_name)
     except ProfileError:
-        display_name = DEFAULT_DISPLAY_NAME
+        display_name = username
     try:
         room_name = _normalize_room_name(data.get("roomName"))
     except ProfileError:
@@ -124,7 +127,7 @@ def write_profile(directory, username, display_name=_UNSET, room_name=_UNSET):
     with _locked(path):
         profile = _read_saved_profile(path, username)
         profile.update(changes)
-        _write_profile(path, dict(profile, version=1))
+        _write_profile(path, dict(profile, version=2))
     return _present_profile(profile)
 
 
