@@ -34,7 +34,8 @@ SCREEGO_CLOSE_ROOM_WHEN_OWNER_LEAVES=false
    配置哈希，以及对外和维护副本的静态脚本哈希。
 3. 确认控制服务依赖可用：`python3 -c "import bcrypt"`。
 4. 在 `/root/screego/backups/` 创建带时间戳的备份目录，备份当前 Compose 文件、
-   注册控制服务、对外静态资源、维护副本和 `/etc/gamecast-sfu/users.htpasswd`。
+   注册控制服务、对外静态资源、维护副本、`/etc/gamecast-sfu/users.htpasswd` 和
+   `/var/lib/partylan/profiles/`（账号显示名与房间名）。
 5. 先运行 `nginx -t`。若需要更改 Nginx，只修改已审查的位置块、静态资源别名或
    `sub_filter` 注入项，并再次运行 `nginx -t` 后热重载。
 
@@ -76,6 +77,7 @@ docker build -f server/voice-sfu/Dockerfile -t $voiceTag .
 - `GAMECAST_VOICE_SECRET`
 - `GAMECAST_UNIFIED_SFU_ENABLED`、`GAMECAST_UNIFIED_SFU_CANARY_ROOMS`、
   `GAMECAST_LEGACY_P2P_ALLOWED`
+- `GAMECAST_PROFILE_DIR`（持久化账号展示资料，默认 `/var/lib/partylan/profiles`）
 - `VOICE_SFU_PUBLIC_IP`、`VOICE_SFU_ICE_SERVERS_JSON`
 
 `GAMECAST_SAFE_VIDEO_EGRESS_KBPS` 属于注册控制服务的环境变量，不属于 Screego
@@ -128,3 +130,11 @@ docker compose --env-file /etc/gamecast-sfu/runtime.env up -d --force-recreate v
    的语音服务。
 5. 除非凭据文件已损坏，否则不要恢复旧 `users.htpasswd`，以免丢失发布期间的合法
    注册。最后再次检查网页、控制服务和公开静态资源哈希。
+
+### 账号管理发布检查
+
+- 将 `register.py`、`credential_store.py`、`profile_store.py` 与网页镜像一同发布。
+- 若线上 Nginx 使用精确的 `location = /api/profile`，为 `/api/profile/password`
+  增加独立的精确代理规则，保留现有的来源头与代理设置。
+- 同步 `inject.js` 并更新其 HTML 引用版本，确保旧客户端脚本不会把登录账号写回用户名。
+- 备份凭据文件和资料目录，回滚程序时保留发布后更新的账号和用户资料。

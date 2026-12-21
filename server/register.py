@@ -17,13 +17,17 @@ from credential_store import (
     CREATE_CREATED,
     CREATE_EXISTS,
     CredentialStoreError,
+    PASSWORD_UPDATED,
+    set_password,
     create_user as create_credential_user,
 )
 from gamecast_control import ControlError, ControlPlane, issue_voice_token, issue_voice_ice_servers
+from profile_store import ProfileError, read_profile, validate_display_name, write_profile
 
 HTPASSWD_FILE = os.environ.get('SCREEGO_USERS_FILE_HOST', '/etc/gamecast-sfu/users.htpasswd')
 HISTORY_DIR = os.environ.get('GAMECAST_HISTORY_DIR', '/root/screego/history')
 STATS_DIR = os.environ.get('GAMECAST_STATS_DIR', '/root/screego/stats')
+PROFILE_DIR = (os.environ.get('GAMECAST_PROFILE_DIR') or '/var/lib/partylan/profiles')
 LISTEN_PORT = int(os.environ.get('GAMECAST_CONTROL_PORT', '5052'))
 ROOM_STATE_TTL = 15
 VOICE_TOKEN_TTL = 15
@@ -182,12 +186,12 @@ def log(msg):
 
 
 def is_valid_username(username):
-    return bool(USERNAME_RE.match(username or ''))
+    return isinstance(username, str) and bool(USERNAME_RE.fullmatch(username))
 
 
-def create_user(username, password):
+def create_user(username, password, initialize=None):
     try:
-        result = create_credential_user(HTPASSWD_FILE, username, password)
+        result = create_credential_user(HTPASSWD_FILE, username, password, initialize=initialize)
         if result == CREATE_CREATED:
             return REGISTER_CREATED
         if result == CREATE_EXISTS:
@@ -727,6 +731,29 @@ def merge_room_state_lists(local_states, live_states):
     return snapshot
 
 
+def room_display_name(state):
+    room_id = state['room']
+    if is_valid_username(room_id):
+        try:
+            profile = read_profile(PROFILE_DIR, room_id)
+            if profile['displayName'] != '成员' or profile['customRoomName'] is not None:
+                return profile['roomName']
+        except OSError:
+            pass
+    return '成员' if state.get('origin') == 'web' else '房间'
+
+
+def new_password_error(password, minimum=8):
+    if not isinstance(password, str) or len(password) < minimum:
+        return '密码至少%d个字符' % minimum
+    try:
+        if len(password.encode('utf-8')) > 72:
+            return '密码长度不能超过72字节'
+    except UnicodeEncodeError:
+        return '密码包含无效字符'
+    return None
+
+
 def get_sfu_room_state(room_id):
     room_id = normalize_room_id(room_id)
     if not room_id:
@@ -861,6 +888,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return
                 history = load_history(username)
                 self.send_json(200, {'ok': True, 'history': history})
+            elif parsed.path == '/api/profile':
+                if not self.enforce_rate_limit('profile:get', 120, 60):
+                    return
+                username = self.require_authenticated_user()
+                if not username:
+                    return
+                self.send_json(200, {'ok': True, **read_profile(PROFILE_DIR, username)})
             elif parsed.path == '/api/stats':
                 if not self.enforce_rate_limit('stats:get', 120, 60):
                     return
@@ -878,6 +912,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not self.enforce_rate_limit('rooms:get', 240, 60):
                     return
                 rooms = list_room_states()
+                for room in rooms:
+                    room['roomName'] = room_display_name(room)
                 self.send_json(200, {'ok': True, 'count': len(rooms), 'rooms': rooms})
             elif parsed.path == '/api/room-state':
                 if not self.enforce_rate_limit('room-state:get', 240, 60):
@@ -888,6 +924,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not state:
                     self.send_json(400, {'ok': False, 'error': '缺少 room 参数'})
                     return
+                state['roomName'] = room_display_name(state)
                 self.send_json(200, {'ok': True, 'state': state})
             elif parsed.path == '/api/viewer-intent':
                 if not self.enforce_rate_limit('viewer-intent:get', 240, 60):
@@ -964,6 +1001,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not self.enforce_rate_limit('register:post', 8, 900):
                     return
                 self.handle_register(data)
+            elif request_path == '/api/profile':
+                if not self.enforce_rate_limit('profile:post', 30, 60):
+                    return
+                username = self.require_authenticated_user()
+                if not username:
+                    return
+                self.handle_save_profile(data, username)
+            elif request_path == '/api/profile/password':
+                if not self.enforce_rate_limit('password:post', 8, 900):
+                    return
+                username = self.require_authenticated_user()
+                if not username:
+                    return
+                self.handle_change_password(data, username)
             elif request_path == '/api/history':
                 if not self.enforce_rate_limit('history:post', 120, 60):
                     return
@@ -1016,24 +1067,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
 
     def handle_register(self, data):
-        username = (data.get('user') or '').strip()
-        password = data.get('pass') or ''
-
-        if not username or not password:
-            self.send_json(400, {'ok': False, 'error': '用户名和密码不能为空'})
+        if not isinstance(data, dict):
+            self.send_json(400, {'ok': False, 'error': '无效的注册资料'})
+            return
+        account = data.get('user')
+        username = account.strip() if isinstance(account, str) else ''
+        password = data.get('pass')
+        if not is_valid_username(username) or username.lower() == 'guest':
+            self.send_json(400, {'ok': False, 'error': '账号需为2–20位字母、数字、下划线或横线，guest 为保留账号'})
             return
 
-        if not is_valid_username(username):
-            self.send_json(400, {'ok': False, 'error': '用户名只能包含字母、数字、下划线、横线，2-20字符'})
+        # The original desktop client submits only the account and password.
+        has_profile = 'displayName' in data or 'confirmPassword' in data
+        error = new_password_error(password, minimum=8 if has_profile else 4)
+        if error:
+            self.send_json(400, {'ok': False, 'error': error})
             return
+        initialize = None
+        if has_profile:
+            if data.get('confirmPassword') != password:
+                self.send_json(400, {'ok': False, 'error': '两次输入的密码不一致'})
+                return
+            try:
+                display_name = validate_display_name(data.get('displayName'))
+            except ProfileError as error:
+                self.send_json(400, {'ok': False, 'error': str(error)})
+                return
 
-        if len(password) < 4:
-            self.send_json(400, {'ok': False, 'error': '密码至少4个字符'})
+            def initialize():
+                write_profile(PROFILE_DIR, username, display_name=display_name, room_name=None)
+
+        try:
+            result = create_user(username, password, initialize)
+        except (ProfileError, OSError):
+            self.send_json(500, {'ok': False, 'error': '账号资料保存失败，请稍后再试'})
             return
-
-        result = create_user(username, password)
         if result == REGISTER_EXISTS:
-            self.send_json(409, {'ok': False, 'error': '用户名已存在'})
+            self.send_json(409, {'ok': False, 'error': '账号已存在'})
             return
 
         if result == REGISTER_CREATED:
@@ -1044,6 +1114,42 @@ class Handler(http.server.BaseHTTPRequestHandler):
             })
         else:
             self.send_json(500, {'ok': False, 'error': '注册失败'})
+
+    def handle_save_profile(self, data, username):
+        if not isinstance(data, dict):
+            self.send_json(400, {'ok': False, 'error': '资料必须是对象'})
+            return
+        try:
+            changes = {}
+            if 'displayName' in data:
+                changes['display_name'] = data['displayName']
+            if 'roomName' in data:
+                changes['room_name'] = data['roomName']
+            profile = write_profile(PROFILE_DIR, username, **changes)
+        except ProfileError as error:
+            self.send_json(400, {'ok': False, 'error': str(error)})
+            return
+        self.send_json(200, {'ok': True, **profile})
+
+    def handle_change_password(self, data, username):
+        if not isinstance(data, dict):
+            self.send_json(400, {'ok': False, 'error': '无效的密码资料'})
+            return
+        current = data.get('currentPassword')
+        password = data.get('newPassword')
+        error = new_password_error(current, minimum=1) or new_password_error(password)
+        if not error and data.get('confirmPassword') != password:
+            error = '两次输入的密码不一致'
+        if not error and current == password:
+            error = '新密码需与当前密码不同'
+        if error:
+            self.send_json(400, {'ok': False, 'error': error})
+            return
+        result = set_password(HTPASSWD_FILE, username, password, current_password=current)
+        if result != PASSWORD_UPDATED:
+            self.send_json(400, {'ok': False, 'error': '当前密码不正确'})
+            return
+        self.send_json(200, {'ok': True})
 
     def handle_save_history(self, data):
         username = self.require_authenticated_user()
@@ -1107,6 +1213,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         try:
             if request_path == '/api/presence/join':
+                if isinstance(data, dict) and data.get('clientType') == 'web':
+                    name = read_profile(PROFILE_DIR, username)['displayName']
+                    data = dict(data, name=name)
                 participant = control_plane.join_presence(data, username)
                 response = {
                     'ok': True,

@@ -55,7 +55,8 @@ Push-Location $source
 $env:GOOS = 'linux'
 $env:GOARCH = 'amd64'
 $env:CGO_ENABLED = '0'
-go build -o screego .
+$version = '2026.12.21'
+go build -trimpath -ldflags "-X main.version=$version" -o screego .
 $tag = "gamecast-sfu:partylan-web-$(Get-Date -Format yyyyMMdd-HHmmss)"
 docker build -t $tag .
 Pop-Location
@@ -149,3 +150,23 @@ foreach ($test in $tests) {
 `0023-project-homepage-link.patch` 在 0001–0022 后应用，将大厅“项目主页”按钮
 指向 `https://github.com/Ashen-huang/PartyLAN`。修改嵌入式 UI 后需重新构建网页服务镜像，
 并在发布后核验页面加载的新资源与实际链接。
+
+## 2026-12-09 注册与账号资料（0024）
+
+`0024-account-registration-and-profiles.patch` 追加到 0001–0023。登录页可切换到注册，
+复用限流的 `/api/register`；大厅账号管理通过受登录态保护的 `/api/profile` 保存中文显示名
+和房间名。`/api/rooms` 只增加公开展示字段 `roomName`，加入房间仍使用原始 `room` ID。
+
+控制服务配置 `GAMECAST_PROFILE_DIR`，默认 `/var/lib/partylan/profiles`；该目录必须持久化、
+权限限于服务账号，并纳入部署备份。发布时同步 `register.py`、`profile_store.py`、Nginx
+代理配置与网页镜像。先在测试环境验证注册、跨会话资料读取、房间列表、成员显示，再按
+`deploy.md` 备份资料目录并切换正式服务。语音与媒体服务本次不变。
+
+## 2026-12-21 账号与公开名称（0025）
+
+登录账号用于身份校验，用户名用于大厅和成员列表。网页注册确认密码；账号管理可修改
+用户名及密码，个人房间名可在大厅和房间内修改。清空自定义房间名后跟随用户名。
+老账号已保存的用户名和房间名自动保留，未设置用户名时暂显示“成员”。
+
+发布需同步网页镜像、控制服务模块和 `inject.js`，并更新 Nginx 中静态脚本的版本参数。
+确保 `/api/profile/password` 代理到控制服务。构建时通过 `-X main.version=...` 写入版本。

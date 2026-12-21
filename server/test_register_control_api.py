@@ -58,10 +58,12 @@ class RegisterControlAPITest(unittest.TestCase):
         register.quality_samples.clear()
         register.quality_clock = lambda: 1000.0
         self.original_htpasswd_file = register.HTPASSWD_FILE
+        self.original_profile_dir = register.PROFILE_DIR
         self.original_voice_secret = register.GAMECAST_VOICE_SECRET
         register.GAMECAST_VOICE_SECRET = "test-voice-secret"
         self.temp_dir = tempfile.TemporaryDirectory()
         register.HTPASSWD_FILE = os.path.join(self.temp_dir.name, "users.htpasswd")
+        register.PROFILE_DIR = os.path.join(self.temp_dir.name, "profiles")
         self.legacy_record = b"legacy:" + bcrypt.hashpw(b"legacy-pass", bcrypt.gensalt(rounds=4)) + b"\n"
         with open(register.HTPASSWD_FILE, "wb") as users_file:
             users_file.write(self.legacy_record)
@@ -75,6 +77,7 @@ class RegisterControlAPITest(unittest.TestCase):
         self.server.server_close()
         self.thread.join(timeout=2)
         register.HTPASSWD_FILE = self.original_htpasswd_file
+        register.PROFILE_DIR = self.original_profile_dir
         register.GAMECAST_VOICE_SECRET = self.original_voice_secret
         self.temp_dir.cleanup()
 
@@ -102,6 +105,116 @@ class RegisterControlAPITest(unittest.TestCase):
              mock.patch.object(register.urllib.request, "urlopen") as urlopen:
             self.assertEqual(ORIGINAL_FETCH_SFU_ROOM_STATES(), [])
             urlopen.assert_not_called()
+
+    def test_profile_api_reads_and_updates_only_the_authenticated_account(self):
+        status, profile = self.request("GET", "/api/profile")
+        self.assertEqual(status, 200)
+        self.assertEqual(profile["displayName"], "成员")
+        self.assertEqual(profile["roomName"], "成员")
+        self.assertIsNone(profile["customRoomName"])
+
+        status, saved = self.request(
+            "POST",
+            "/api/profile",
+            {"user": "other", "displayName": "中文昵称", "roomName": "周末开黑"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["displayName"], "中文昵称")
+        self.assertEqual(saved["roomName"], "周末开黑")
+        self.assertTrue(os.path.exists(os.path.join(register.PROFILE_DIR, "tester.json")))
+        self.assertFalse(os.path.exists(os.path.join(register.PROFILE_DIR, "other.json")))
+
+        status, loaded = self.request("GET", "/api/profile")
+        self.assertEqual(status, 200)
+        self.assertEqual(loaded["roomName"], "周末开黑")
+
+    def test_legacy_room_name_that_was_the_account_now_follows_the_username(self):
+        folder = Path(register.PROFILE_DIR)
+        folder.mkdir()
+        (folder / "tester.json").write_text(
+            json.dumps({"displayName": "已经设置的用户名", "roomName": "tester"}), encoding="utf-8"
+        )
+        profile = self.request("GET", "/api/profile")[1]
+        self.assertEqual(profile["displayName"], "已经设置的用户名")
+        self.assertEqual(profile["roomName"], "已经设置的用户名")
+        self.assertIsNone(profile["customRoomName"])
+        saved = self.request("POST", "/api/profile", {"roomName": "新的房间名"})[1]
+        self.assertEqual(saved["displayName"], "已经设置的用户名")
+        self.assertEqual(saved["roomName"], "新的房间名")
+
+    def test_register_confirms_password_and_keeps_public_name_separate(self):
+        payload = {"user": "new_account", "displayName": "新成员", "pass": "example-password"}
+        self.assertEqual(self.request("POST", "/api/register", payload)[0], 400)
+        self.assertEqual(Path(register.HTPASSWD_FILE).read_bytes(), self.legacy_record)
+        payload["confirmPassword"] = payload["pass"]
+        self.assertEqual(self.request("POST", "/api/register", payload)[0], 200)
+
+        with mock.patch.object(register, "resolve_authenticated_user", return_value="new_account"):
+            self.assertEqual(self.request("GET", "/api/profile")[1]["roomName"], "新成员")
+            # A join request must use the saved public name even if a stale browser sends the account.
+            status, response = self.request("POST", "/api/presence/join", {
+                "room": "new_account", "participantId": "web-new",
+                "clientType": "web", "origin": "web", "name": "new_account",
+            })
+            self.assertEqual(status, 200)
+            self.assertEqual(response["participant"]["name"], "新成员")
+            self.assertEqual(self.request("GET", "/api/rooms")[1]["rooms"][0]["roomName"], "新成员")
+            self.assertEqual(self.request("POST", "/api/profile", {"displayName": "改名"})[1]["roomName"], "改名")
+            self.assertEqual(self.request("POST", "/api/profile", {"roomName": "测试房间"})[1]["roomName"], "测试房间")
+            self.assertEqual(self.request("POST", "/api/profile", {"displayName": "再改名"})[1]["roomName"], "测试房间")
+            self.assertEqual(self.request("POST", "/api/profile", {"roomName": ""})[1]["roomName"], "再改名")
+            self.assertEqual(self.request("GET", "/api/room-state?room=new_account")[1]["state"]["roomName"], "再改名")
+
+    def test_password_change_checks_session_and_current_password(self):
+        endpoint = "/api/profile/password"
+        payload = {
+            "currentPassword": "incorrect",
+            "newPassword": "new-password",
+            "confirmPassword": "new-password",
+            "user": "other",
+        }
+
+        with mock.patch.object(register, "resolve_authenticated_user", return_value=None):
+            self.assertEqual(self.request("POST", endpoint, payload)[0], 401)
+        with mock.patch.object(register, "resolve_authenticated_user", return_value="legacy"):
+            self.assertEqual(self.request("POST", endpoint, payload)[0], 400)
+            self.assertEqual(Path(register.HTPASSWD_FILE).read_bytes(), self.legacy_record)
+            payload["currentPassword"] = "legacy-pass"
+            self.assertEqual(self.request("POST", endpoint, payload)[0], 200)
+            self.assertEqual(self.request("POST", endpoint, payload)[0], 400)
+        new_hash = Path(register.HTPASSWD_FILE).read_bytes().strip().split(b":", 1)[1]
+        self.assertTrue(bcrypt.checkpw(b"new-password", new_hash))
+        self.assertFalse(bcrypt.checkpw(b"legacy-pass", new_hash))
+
+    def test_profile_api_requires_authentication_and_rejects_invalid_names(self):
+        original_resolver = register.resolve_authenticated_user
+        register.resolve_authenticated_user = lambda _headers: None
+        try:
+            status, response = self.request(
+                "POST", "/api/profile", {"displayName": "Guest", "roomName": "Guest"}
+            )
+        finally:
+            register.resolve_authenticated_user = original_resolver
+        self.assertEqual(status, 401)
+        self.assertFalse(response["ok"])
+
+        for value in ("  ", "x" * 65, "bad\nname"):
+            status, response = self.request(
+                "POST", "/api/profile", {"displayName": value, "roomName": "有效房间名"}
+            )
+            self.assertEqual(status, 400)
+            self.assertFalse(response["ok"])
+
+    def test_room_list_uses_chinese_label_without_changing_join_id(self):
+        register.write_profile(register.PROFILE_DIR, "tester", "中文昵称", "夜猫子房间")
+        with mock.patch.object(
+            register, "list_room_states", return_value=[{"room": "tester", "user": "tester", "active": True}]
+        ):
+            status, response = self.request("GET", "/api/rooms")
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["rooms"][0]["room"], "tester")
+        self.assertEqual(response["rooms"][0]["roomName"], "夜猫子房间")
 
     def test_presence_origin_and_share_lock_routes(self):
         status, joined = self.request(
@@ -777,6 +890,11 @@ class RegisterControlAPITest(unittest.TestCase):
 
         self.assertEqual(source_path.read_bytes(), deploy_path.read_bytes())
 
+    def test_deployment_profile_store_is_byte_identical_to_source(self):
+        source_path = Path(register.__file__).resolve().parent / "profile_store.py"
+        deploy_path = source_path.parent / "screego" / "deploy" / "profile_store.py"
+        self.assertEqual(source_path.read_bytes(), deploy_path.read_bytes())
+
     def test_deployment_user_management_is_byte_identical_to_source(self):
         server_path = Path(register.__file__).resolve().parent
         deploy_path = server_path / "screego" / "deploy"
@@ -791,6 +909,7 @@ class RegisterControlAPITest(unittest.TestCase):
         nginx_path = Path(__file__).parent / "screego" / "deploy" / "nginx-screego.conf"
         nginx = nginx_path.read_text(encoding="utf-8")
         self.assertIn("location /api/quality", nginx)
+        self.assertIn("location /api/profile", nginx)
         self.assertIn("proxy_pass http://127.0.0.1:5052;", nginx)
 
 

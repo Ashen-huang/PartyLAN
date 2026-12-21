@@ -11,6 +11,7 @@ CREATE_CREATED = "created"
 CREATE_EXISTS = "exists"
 PASSWORD_UPDATED = "updated"
 PASSWORD_NOT_FOUND = "not_found"
+PASSWORD_MISMATCH = "mismatch"
 
 _thread_lock = threading.RLock()
 
@@ -130,7 +131,7 @@ def list_users(path):
     return users
 
 
-def create_user(path, username, password, rounds=12):
+def create_user(path, username, password, rounds=12, initialize=None):
     with _locked(path):
         content, file_mode = _read(path)
         if any(_record_matches(line, username) for line in content.splitlines()):
@@ -138,16 +139,27 @@ def create_user(path, username, password, rounds=12):
         password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=rounds))
         separator = b"" if not content or content.endswith(b"\n") else b"\n"
         updated = content + separator + username.encode("utf-8") + b":" + password_hash + b"\n"
+        if initialize is not None:
+            initialize()
         _atomic_replace(path, updated, file_mode)
         return CREATE_CREATED
 
 
-def set_password(path, username, password, rounds=12):
+def set_password(path, username, password, rounds=12, *, current_password=None):
     with _locked(path):
         content, file_mode = _read(path)
         lines = content.splitlines(keepends=True)
-        if not any(_record_matches(line.rstrip(b"\r\n"), username) for line in lines):
+        record = next((line for line in lines if _record_matches(line, username)), None)
+        if record is None:
             return PASSWORD_NOT_FOUND
+        if current_password is not None:
+            current_hash = record.rstrip(b"\r\n").split(b":", 1)[1]
+            try:
+                verified = bcrypt.checkpw(current_password.encode("utf-8"), current_hash)
+            except ValueError:
+                verified = False
+            if not verified:
+                return PASSWORD_MISMATCH
 
         password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=rounds))
         prefix = username.encode("utf-8") + b":" + password_hash

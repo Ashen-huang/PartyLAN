@@ -1,118 +1,47 @@
 # partylan
 
-`partylan` 是面向浏览器的低延迟屏幕共享与房间协作服务。网页端是当前的主力产品；Windows/Wails 客户端仅保留为兼容接入方式。
+**面向小团体的浏览器屏幕共享与语音房间。** 打开网页即可创建房间，和朋友边看屏幕边聊天。项目面向游戏开黑、远程演示和学习交流，提供公开体验站，也支持自行部署。
 
-**在线体验：[打开 partylan 网页端](https://partylanapp.com/)欢迎注册体验也可直接使用体验用账户：user；user。**
+[在线体验](https://partylanapp.com/) · [部署指南](server/screego/deploy.md) · [开发与构建](server/screego/README.md) · [更新记录](CHANGELOG.md)
 
-当前网页版本：`2026.11.28`。更新记录见 [CHANGELOG.md](CHANGELOG.md)，自行部署与开发说明见 [server/screego/README.md](server/screego/README.md)。
+## 开始使用
 
-## 当前能力
+1. 打开在线体验站，注册并登录。
+2. 点击 **创建我的房间**，将房间链接发给朋友，或在大厅加入活动房间。
+3. 入房后会自动连接语音，麦克风默认关闭。可在工具栏开麦、开始共享，或打开设置选择音频设备。
 
-- 中文网页端登录、注册、创建房间与加入活动房间。
-- 浏览器屏幕、窗口或标签页共享，默认 `720p / 30 FPS`，可设置分辨率、帧率和发送码率上限。
-- 自动请求对应的共享音频选项，是否勾选音频由浏览器原生选择器决定；音频采集能力取决于浏览器与操作系统。
-- 加入房间自动连接语音，默认关闭麦克风；麦克风开关集成在房间工具栏，语音聊天与共享音频可同时使用。
-- 设置中可选择麦克风输入、音频输出和降噪模式。电脑自动模式结合浏览器原生降噪与 RNNoise，手机自动模式使用原生降噪，也可手动切换或关闭。
-- 麦克风音量及成员语音音量支持 `0–300%`；成员音量直接在成员列表调整。
-- 网络或系统负载波动后逐级恢复共享画质，观看端缓冲自动回落，并对持续收帧但播放停住的情况进行有限度自动恢复。
-- 更新公告展示各版本变化；登录大厅自动提示未读更新，房间工具栏可手动查看。
-- 成员列表、共享设置、连接数据和全屏控制均使用原生网页 UI；电脑工具栏按鼠标活动显隐，手机使用折叠菜单。
-- 登录会话在设备上保持 30 天；房间不区分房主，成员尚未全部离开时不会因创建者离开而关闭。
+## 功能
 
-## 网页端架构
+- **屏幕共享**：共享整个屏幕、窗口或浏览器标签页，可设置分辨率、帧率和码率上限。系统及标签页音频的可用性取决于浏览器与操作系统。
+- **独立的房间语音**：屏幕共享音频与麦克风语音分开传输，可边共享边聊天。支持降噪、麦克风增益和逐成员音量调节。
+- **画质自适应**：共享端根据网络和系统负载调整画质，链路稳定后逐级恢复。观看端会调整缓冲并尝试恢复卡住的播放。
+- **中文房间与资料**：支持中文用户名与房间名，资料保存在服务器，可在不同设备登录后继续使用。
 
-`server/screego/patches/` 将锁定版本的 Screego React UI 补丁化为 partylan 的登录、房间、成员、共享和设置界面；补丁后的 UI 被编译并嵌入 Screego 二进制。
-
-`server/screego/deploy/inject.js` 仍用于媒体、SFU、质量自适应和遥测兼容层，不负责注入或替换页面 UI。
+## 架构与部署
 
 | 组件 | 职责 |
 | --- | --- |
-| Screego + 原生 React UI | 浏览器房间、屏幕共享、WebRTC 屏幕 SFU |
-| `server/register.py` | 注册、登录、房间控制、在线状态、共享租约和质量遥测 |
-| `server/voice-sfu` | 独立的房间语音 SFU |
-| Nginx | HTTPS、静态运行时脚本与反向代理 |
+| **React + Screego** | 登录大厅、房间界面、WebRTC 屏幕共享；网页资源编译进 Go 服务 |
+| **独立语音 SFU** | 使用 Pion WebRTC 接收和转发房间语音，与屏幕共享分开部署 |
+| **Python 控制服务** | 账号注册与资料、在线状态、共享控制和质量监测 |
+| **Nginx** | HTTPS、WebSocket 代理与静态资源 |
 
-## 网页端开发
+网页端是主要入口。仓库中的 Windows/Wails 客户端保留作兼容接入。自行部署前请阅读部署指南，了解构建依赖、运行时配置和浏览器采集限制。
 
-网页 UI 基于指定的 Screego 上游提交构建。请使用新的工作目录，避免对已经应用过补丁的目录重复执行补丁。
+## 开源项目致谢
 
-```powershell
-$source = 'tmp/screego-upstream-clean'
-git clone https://github.com/screego/server.git $source
-git -C $source checkout f946cee83b61d9f47c2f1c2238fb31f4042b628a
-
-.\server\screego\apply-patches.ps1 -SourceRoot $source
-
-Push-Location "$source\ui"
-corepack yarn install --frozen-lockfile
-Pop-Location
-
-.\server\screego\verify-build.ps1 -SourceRoot $source
-```
-
-验证完成后，在同一个工作目录中构建 Screego 二进制与新的不可变镜像标签。
-```powershell
-Push-Location $source
-$env:GOOS = 'linux'
-$env:GOARCH = 'amd64'
-$env:CGO_ENABLED = '0'
-go build -o screego .
-$tag = "gamecast-sfu:partylan-web-$(Get-Date -Format yyyyMMdd-HHmmss)"
-docker build -t $tag .
-Pop-Location
-```
-
-网页控制服务的回归检查：
-
-```powershell
-Push-Location server
-python -m unittest discover -s . -p 'test_*.py'
-Pop-Location
-
-$tests = Get-ChildItem .\server -Filter 'test_*.mjs' | Sort-Object Name
-foreach ($test in $tests) {
-  node --test $test.FullName
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
-```
-
-更详细的补丁说明见 [server/screego/README.md](server/screego/README.md)，生产发布和回滚步骤见 [server/screego/deploy.md](server/screego/deploy.md)。
-
-## 生产发布
-
-生产环境必须使用服务器上的运行时环境文件，并只更新目标服务的不可变镜像引用。不要用仓库模板整份覆盖生产 Nginx 配置或运行时环境文件。
-
-```bash
-docker compose --env-file /etc/gamecast-sfu/runtime.env config
-docker compose --env-file /etc/gamecast-sfu/runtime.env up -d --force-recreate screego
-```
-
-只有本次发布同时修改了语音 SFU 镜像或配置时，才单独重建语音服务：
-
-```bash
-docker compose --env-file /etc/gamecast-sfu/runtime.env up -d --force-recreate voice-sfu
-```
-
-发布前先备份当前 compose、注册服务、静态运行时脚本和 Nginx 配置；发布后检查首页、登录、创建或加入房间、共享、观看、语音以及 `nginx -t`。完整安全流程见上述部署文档。
-
-## 目录
-
-| 路径 | 用途 |
+| 项目 | 在 partylan 中的用途 |
 | --- | --- |
-| `server/screego/patches/` | 锁定 Screego 上游的网页 UI 和服务补丁链 |
-| `server/screego/deploy/` | 网页部署模板、Nginx 与运行时兼容脚本 |
-| `server/register.py` | 注册与房间控制服务 |
-| `server/voice-sfu/` | 房间语音 SFU |
-| `server/network-diagnostics/` | 网络与主机持续采样、手动双向链路诊断 |
-| `CHANGELOG.md` | 网页版本与功能更新记录 |
-| `frontend/`、`app.go` | Windows/Wails 兼容客户端，不是网页端源码 |
-| `scripts/Start-PartyLAN.ps1` | Windows 兼容客户端的历史启动脚本 |
+| [Screego](https://github.com/screego/server) | 网页共享服务和 React 界面的上游基础。改动以[补丁](server/screego/patches/)维护，[上游版本](server/screego/upstream.lock)固定，可复现构建。 |
+| [Pion WebRTC](https://github.com/pion/webrtc) | 房间语音 SFU 的 WebRTC 实现。 |
+| [RNNoise](https://github.com/xiph/rnnoise)、[web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor) 与 [rnnoise-wasm](https://github.com/shiguredo/rnnoise-wasm) | 网页麦克风降噪及浏览器 WebAssembly 集成。 |
+| [React](https://github.com/facebook/react) 与 [Material UI](https://github.com/mui/material-ui) | 网页界面与组件。 |
+| [Wails](https://github.com/wailsapp/wails)、[Tailscale](https://github.com/tailscale/tailscale) 与 [Opus](https://opus-codec.org/) | Windows 兼容客户端的桌面框架、组网与音频能力。 |
 
-## 命名与兼容性
+Screego 上游使用 [GNU GPL v3](https://github.com/screego/server/blob/f946cee83b61d9f47c2f1c2238fb31f4042b628a/LICENSE)。其他组件保留各自的许可证与版权声明，可在相应上游仓库及 [third_party](third_party/) 查看。复用或分发代码时，请遵守适用的许可证；公开源码不代表所有目录共享同一份授权。
 
-所有用户可见的产品名称统一为小写 `partylan`。`Screego` 是上游和内部实现组件；`GameCast` 仅作为历史 API、模式、环境变量或数据类型名称保留。
+## 项目定位与使用约定
 
-- Go 模块路径 `PartyLAN`
-- `PARTYLAN_*`、`SCREEGO_*`、`GAMECAST_*` 环境变量
-- 已发布的历史脚本名、存储目录和兼容接口
+partylan 是公开源码的非营利个人项目，正式站提供免费的在线体验。禁止将体验站用于违法经营、欺诈、侵权传播或转售体验服务。上述约定适用于本站的使用，第三方源码的复用与分发遵循其适用许可证。
 
+欢迎通过 [Issues](https://github.com/Ashen-huang/PartyLAN/issues) 反馈问题或提出建议。反馈共享或语音问题时，可附上浏览器、操作系统和复现步骤，避免提交密码、令牌及个人资料。

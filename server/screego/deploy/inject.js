@@ -394,7 +394,8 @@
   }
 
   function webDisplayName() {
-    return currentUser || lastKnownAuthUser || '网页成员';
+    var name = loadCfg().name;
+    return typeof name === 'string' && name.trim() ? name.trim() : '成员';
   }
 
   function canSendProtectedControl() {
@@ -2235,14 +2236,9 @@
     lastKnownLoggedIn = nextLoggedIn;
 
     if (nextLoggedIn) {
-      var cfg = loadCfg();
-      if (cfg.name !== currentUser) {
-        cfg.name = currentUser;
-        saveCfg(cfg);
-      }
       var confirmedRoomId = activeRoomSocketRoomId;
       var confirmedCurrentRoom = confirmedRoomId && sameRoomId(confirmedRoomId, currentRoomId());
-      if (confirmedCurrentRoom && (userChanged || loginStateChanged || webPresenceName !== currentUser)) {
+      if (confirmedCurrentRoom && (userChanged || loginStateChanged || webPresenceName !== webDisplayName())) {
         ensureWebPresence(confirmedRoomId).then(function (presence) {
           if (presence) startRoomStateHeartbeat();
         });
@@ -2291,7 +2287,7 @@
     return Promise.resolve().then(function () {
       if (stream && role === 'host') GC_SFU.shareScreen(stream, extCfg());
       GC_SFU.connect(roomId, role, {
-        name: currentUser || loadCfg().name || role,
+        name: webDisplayName(),
         participantId: getWebParticipantId(),
         onRemoteStream: function (remoteStream) {
           showSfuViewer(remoteStream);
