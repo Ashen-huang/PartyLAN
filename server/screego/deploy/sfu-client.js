@@ -112,19 +112,6 @@ var GC_SFU = (function () {
     transceiver.setCodecPreferences(codecs[kind]);
   }
 
-  function applyAnswerCodecPreferences(codecs) {
-    if (!pc || typeof pc.getTransceivers !== 'function') {
-      throw codedError('codec_unavailable', '浏览器无法锁定接收编解码格式');
-    }
-    pc.getTransceivers().forEach(function (transceiver) {
-      var track = transceiver && transceiver.receiver && transceiver.receiver.track;
-      var kind = track && track.kind;
-      if (kind === 'video' || kind === 'audio') {
-        applyCodecPreferences(transceiver, kind, codecs);
-      }
-    });
-  }
-
   function clearReconnectTimer() {
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
@@ -291,7 +278,6 @@ var GC_SFU = (function () {
     if (pc) {
       try { pc.close(); } catch (e) {}
     }
-    pendingIce = [];
     mediaReady = false;
     createRemoteStream();
     pc = new BaseRTC({
@@ -491,28 +477,26 @@ var GC_SFU = (function () {
 
     createPC();
 
-    var codecs;
-    try {
-      codecs = requireMediaCodecs();
-    } catch (error) {
-      rejectMediaReady(error);
-      setStatus('错误: ' + error.code);
-      return;
-    }
-
-    pc.setRemoteDescription(new RTCSessionDescription(sdp)).then(function () {
+    // The SFU already offers H.264/Opus. Let the receiver negotiate the offered
+    // formats, including browsers that cannot set codec preferences or encode H.264.
+    var peer = pc;
+    var socket = ws;
+    peer.setRemoteDescription(sdp).then(function () {
+      if (pc !== peer || ws !== socket) return null;
       flushPendingIce();
-      applyAnswerCodecPreferences(codecs);
-      return pc.createAnswer();
+      return peer.createAnswer();
     }).then(function (answer) {
-      return pc.setLocalDescription(answer).then(function () { return answer; });
+      if (!answer || pc !== peer || ws !== socket) return null;
+      return peer.setLocalDescription(answer).then(function () { return peer.localDescription; });
     }).then(function (answer) {
-      ws.send(JSON.stringify({
+      if (!answer || pc !== peer || ws !== socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({
         type: 'answer',
         sdp: answer.sdp
       }));
       log('已发送 answer 给 SFU');
     }).catch(function (e) {
+      if (pc !== peer || ws !== socket) return;
       log('处理 offer 失败: ' + e.message);
       rejectMediaReady(e && e.code ? e : codedError('sfu_unavailable', 'SFU offer 处理失败'));
       setStatus('错误: ' + (e.code || 'sfu_unavailable'));

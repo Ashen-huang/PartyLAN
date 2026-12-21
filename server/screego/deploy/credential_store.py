@@ -168,5 +168,9 @@ def set_password(path, username, password, rounds=12, *, current_password=None):
             body = line.rstrip(b"\r\n")
             ending = line[len(body) :]
             updated_lines.append(prefix + ending if _record_matches(body, username) else line)
-        _atomic_replace(path, b"".join(updated_lines), file_mode)
+        content = b"".join(updated_lines)
+        marker = b"# partylan-revoked:" + username.encode("utf-8")
+        if marker not in content.splitlines():
+            content = content.rstrip(b"\r\n") + b"\n" + marker + b"\n"
+        _atomic_replace(path, content, file_mode)
         return PASSWORD_UPDATED

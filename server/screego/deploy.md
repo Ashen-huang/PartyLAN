@@ -138,3 +138,12 @@ docker compose --env-file /etc/gamecast-sfu/runtime.env up -d --force-recreate v
   增加独立的精确代理规则，保留现有的来源头与代理设置。
 - 同步 `inject.js` 并更新其 HTML 引用版本，确保旧客户端脚本不会把登录账号写回用户名。
 - 备份凭据文件和资料目录，回滚程序时保留发布后更新的账号和用户资料。
+
+## 管理员与共享诊断
+
+1. 更新到包含管理员会话校验的 Screego 构建，部署控制服务及 `share_history.py`、`provision_admin.py`，并配置 `/api/admin/` 代理到控制服务。
+2. 使用控制服务的 Python 环境，在服务器上以交互方式运行 `python provision_admin.py /实际路径/users.htpasswd`。它会初始化或收回保留的 `admin` 账号，旧管理员会话无法访问后台。
+3. 设置控制服务的 `GAMECAST_ADMIN_ENABLED=true` 并重启。可用 `GAMECAST_SHARE_HISTORY_PATH` 指定 SQLite 文件；其目录需要由控制服务写入，并应设置为私有目录。登录后由大厅进入 **管理员后台**。
+4. 同步更新 `inject.js`、`webrtc-stats.js`、`sfu-client.js`，并更新代理里这些文件的缓存版本参数。管理员本人在账号管理中修改自己的密码。
+
+诊断记录以服务端共享会话为单位，数据按观看端区分。视频下行是实际接收码率，数值不能视作服务器出口带宽上限。数据库保留最近 30 天的会话和样本；使用 SQLite 在线备份机制备份正在写入的数据库。

@@ -772,7 +772,11 @@
   function claimWebShare(captureAudioOptions) {
     var roomId = currentRoomId();
     if (!roomId) return Promise.reject(new Error('room_not_found'));
-    return ensureWebPresence(roomId).then(function () { return fetchRoomState(roomId, true); }).then(function (state) {
+    var authReady = canSendProtectedControl() ? Promise.resolve() : fetchUsername();
+    return authReady.then(function () {
+      if (!canSendProtectedControl()) throw new Error('not_authenticated');
+      return ensureWebPresence(roomId);
+    }).then(function () { return fetchRoomState(roomId, true); }).then(function (state) {
       if (!webCanStartShare(state)) throw new Error('share_locked');
       if (webShareLease && webShareLease.room === roomId) return webShareLease;
       var unified = isUnifiedSfuRoom(state);
@@ -785,12 +789,9 @@
         participantId: getWebParticipantId(),
         mediaMode: unified ? 'sfu' : 'legacy-p2p',
         audioMode: requestedAudioMode,
-        ttl: ROOM_STATE_TTL
+        ttl: ROOM_STATE_TTL,
+        phase: 'starting'
       };
-      if (unified) {
-        request.mediaMode = 'sfu';
-        request.phase = 'starting';
-      }
       return controlRequest(SHARE_URL + '/claim', {
         method: 'POST',
         body: JSON.stringify(request)
@@ -2676,7 +2677,8 @@
 
       refreshWebPresence();
 
-      fetchRoomState(roomId, true).then(function () {
+      fetchRoomState(roomId, false).then(function () {
+        if (!sameRoomId(roomId, currentRoomId())) return;
         if (activeDisplayStream) {
           syncHostSfuState(roomId);
           return;
@@ -2901,7 +2903,7 @@
     stream._gcCaptureActivated = true;
     markPeerStatsChange('_gcSourceChanged');
     activeDisplayStream = stream;
-    if (webShareLease) heartbeatWebShare();
+    if (webShareLease) heartbeatWebShare(currentSfuMode() ? undefined : 'live');
     resetAdaptiveStreamingState();
 
     var vt = stream.getVideoTracks()[0];
@@ -3544,7 +3546,11 @@
     setInterval(function () {
       if (!/[?&]room=/.test(location.search)) return;
       var descriptors = getStatsPeerDescriptors();
-      if (!descriptors.length) publishConnectionStats('等待媒体连接建立...', '--×-- · --fps · --ms · --kbps');
+      if (!descriptors.length) {
+        var connectingLabel = getSfuRole() === 'viewer' && sfuStatusText !== '未启用'
+          ? sfuStatusText : '等待媒体连接建立...';
+        publishConnectionStats(connectingLabel, '--×-- · --fps · --ms · --kbps');
+      }
       descriptors.forEach(function (descriptor) {
         updateStats(descriptor);
       });
@@ -3803,6 +3809,17 @@
           reportSeq: (pc._gcQualityReportSeq || 0) + 1
         });
         if (qualityReport && (mode === 'native-viewer' || mode === 'sfu-viewer')) {
+          if (lastRoomState && sameRoomId(qualityReport.room, lastRoomState.room)) {
+            var shareId = lastRoomState.shareSessionId || '';
+            // A native peer belongs to one share even if the room starts a new one.
+            if (!pc._gcHistoryShareId && shareId) pc._gcHistoryShareId = shareId;
+            if (pc._gcHistoryShareId && pc._gcHistoryShareId === shareId) {
+              qualityReport.shareSessionId = shareId;
+              ['fpsMeasured','bitrateMeasured','lossMeasured','jitterMeasured'].forEach(function (key) {
+                qualityReport[key] = diagnosticSample[key] === true;
+              });
+            }
+          }
           pc._gcQualityReportSeq = qualityReport.reportSeq;
           pc._gcLastQualityReportAt = now;
           controlRequest(QUALITY_REPORT_URL, {

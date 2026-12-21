@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -15,6 +16,7 @@ import bcrypt
 
 import register
 from gamecast_control import ControlPlane, verify_voice_token
+from share_history import ShareHistory
 
 ORIGINAL_FETCH_SFU_ROOM_STATES = register.fetch_sfu_room_states
 
@@ -99,6 +101,68 @@ class RegisterControlAPITest(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read())
 
+    def test_admin_acl_and_password_reset(self):
+        route = '/api/admin/users'
+        reset = route + '/password'
+        payload = {'account':'legacy','newPassword':'new-test-password','confirmPassword':'new-test-password'}
+        with mock.patch.object(register, 'ADMIN_ENABLED', True):
+            with mock.patch.object(register, 'resolve_authenticated_user', return_value=None):
+                self.assertEqual(self.request('GET',route)[0],401)
+                self.assertEqual(self.request('POST',reset,payload)[0],401)
+            for user in ('member', 'admin'):
+                with mock.patch.object(register, 'resolve_authenticated_user',
+                                       side_effect=lambda _, require_admin=False: None if require_admin else user):
+                    self.assertEqual(self.request('GET',route)[0],403)
+                    self.assertEqual(self.request('POST',reset,payload)[0],403)
+            with mock.patch.object(register, 'resolve_authenticated_user', side_effect=lambda _headers, require_admin=False: "admin"):
+                code,data=self.request('GET',route)
+                self.assertEqual(code,200)
+                self.assertEqual(data['users'],[{'account':'legacy','displayName':'成员','isAdmin':False}])
+                self.assertEqual(self.request('POST',reset,dict(payload,account='admin'))[0],403)
+                self.assertEqual(self.request('POST',reset,payload)[0],200)
+                self.assertEqual(self.request('POST','/api/register',{'user':'admin','pass':'test-only'})[0],400)
+        records=Path(register.HTPASSWD_FILE).read_bytes().splitlines()
+        self.assertTrue(bcrypt.checkpw(b'new-test-password', records[0].split(b':')[1]))
+        self.assertIn(b'# partylan-revoked:legacy',records)
+
+    def test_share_history_tracks_actual_phase_and_viewer_samples(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(register,'ADMIN_ENABLED',True), \
+             mock.patch.object(register,'share_history',ShareHistory(Path(tmp)/'quality.db')), \
+             mock.patch.object(register,'resolve_authenticated_user',side_effect=lambda _headers, require_admin=False: "admin"):
+            room='test-share'
+            host='host-tab'
+            viewer='viewer-tab'
+            self.assertEqual(self.request('POST','/api/presence/join',dict(room=room,participantId=host,clientType='web',role='owner',origin='web'))[0],200)
+            self.assertEqual(self.request('POST','/api/presence/join',dict(room=room,participantId=viewer,clientType='web',role='member'))[0],200)
+            status, body=self.request('POST','/api/share/claim',dict(room=room,participantId=host,phase='starting'))
+            self.assertEqual(status,200)
+            lease=body['lease']
+            share=lease['shareSessionId']
+            self.assertEqual(self.request('GET','/api/admin/shares')[1]['sessions'],[])
+            post=dict(room=room,participantId=host,leaseId=lease['leaseId'])
+            self.assertEqual(self.request('POST','/api/share/heartbeat',dict(post,phase='live'))[0],200)
+            payload=dict(room=room,participantId=viewer,shareSessionId='0'*32,generation='1',
+                         pairId='test',packetsReceivedDelta=95,packetsLostDelta=5,framesDroppedDelta=2,
+                         decodedFps=30,incomingBitrateKbps=1240,jitterMs=6,protocolVersion=2,reportSeq=1,
+                         sampleDurationMs=2000,jitterMeasured=False)
+            self.assertEqual(self.request('POST','/api/quality/report',payload)[0],200)
+            url='/api/admin/share?id='+share
+            self.assertEqual(self.request('GET',url)[1]['points'],[])
+            self.assertEqual(self.request('POST','/api/quality/report',dict(payload,reportSeq=2,shareSessionId=share))[0],200)
+            detail=self.request('GET',url)[1]
+            self.assertEqual(detail['viewer'],viewer)
+            self.assertEqual(len(detail['members']),2)
+            self.assertEqual(detail['summary']['lossPercent']['avg'],5)
+            self.assertEqual(detail['summary']['fps']['max'],30)
+            self.assertEqual(detail['summary']['downKbps']['min'],1240)
+            self.assertIsNone(detail['summary']['jitterMs']['avg'])
+            self.assertEqual(self.request('POST','/api/share/release',post)[0],200)
+            row=self.request('GET','/api/admin/shares')[1]['sessions'][0]
+            self.assertFalse(row['active'])
+            self.assertLessEqual(row['startedAt'],row['endedAt'])
+            self.assertLess(row['endedAt'],time.time()+1)
+
+
     def test_disabled_sfu_does_not_query_the_retired_service(self):
         with mock.patch.object(register, "GAMECAST_UNIFIED_SFU_ENABLED", False), \
              mock.patch.object(register, "GAMECAST_UNIFIED_SFU_CANARY_ROOMS", set()), \
@@ -182,7 +246,7 @@ class RegisterControlAPITest(unittest.TestCase):
             payload["currentPassword"] = "legacy-pass"
             self.assertEqual(self.request("POST", endpoint, payload)[0], 200)
             self.assertEqual(self.request("POST", endpoint, payload)[0], 400)
-        new_hash = Path(register.HTPASSWD_FILE).read_bytes().strip().split(b":", 1)[1]
+        new_hash = Path(register.HTPASSWD_FILE).read_bytes().splitlines()[0].split(b":", 1)[1]
         self.assertTrue(bcrypt.checkpw(b"new-password", new_hash))
         self.assertFalse(bcrypt.checkpw(b"legacy-pass", new_hash))
 

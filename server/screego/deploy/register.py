@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import http.server
 import hashlib
+import math
+import sqlite3
 import json
 import os
 import sys
@@ -20,14 +22,20 @@ from credential_store import (
     PASSWORD_UPDATED,
     set_password,
     create_user as create_credential_user,
+    list_users,
 )
 from gamecast_control import ControlError, ControlPlane, issue_voice_token, issue_voice_ice_servers
+from share_history import RETENTION_SECONDS, ShareHistory
 from profile_store import ProfileError, read_profile, validate_display_name, write_profile
 
 HTPASSWD_FILE = os.environ.get('SCREEGO_USERS_FILE_HOST', '/etc/gamecast-sfu/users.htpasswd')
 HISTORY_DIR = os.environ.get('GAMECAST_HISTORY_DIR', '/root/screego/history')
 STATS_DIR = os.environ.get('GAMECAST_STATS_DIR', '/root/screego/stats')
 PROFILE_DIR = (os.environ.get('GAMECAST_PROFILE_DIR') or '/var/lib/partylan/profiles')
+ADMIN_ENABLED = os.environ.get('GAMECAST_ADMIN_ENABLED', '').strip().lower() in ('1','true','yes','on')
+ADMIN_ACCOUNT = 'admin'
+SHARE_HISTORY_PATH = os.environ.get('GAMECAST_SHARE_HISTORY_PATH') or os.path.join(STATS_DIR, 'share-history.sqlite3')
+share_history = None
 LISTEN_PORT = int(os.environ.get('GAMECAST_CONTROL_PORT', '5052'))
 ROOM_STATE_TTL = 15
 VOICE_TOKEN_TTL = 15
@@ -277,7 +285,7 @@ def normalize_quality_sample(data):
 
     def bounded_number(name, minimum, maximum, integer=False):
         value = data.get(name)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool) or (not isinstance(value, (int, float)) or not math.isfinite(value)):
             raise ControlError('quality_sample_invalid', 400)
         value = max(minimum, min(maximum, value))
         return int(value) if integer else float(value)
@@ -348,6 +356,15 @@ def store_quality_sample(data, username):
         sample['reportedAtUnix'] = now
         room[sample_key] = sample
         prune_quality_samples_locked(now)
+    if share_history and sample['protocolVersion'] >= 2:
+        checked_id = data.get('shareSessionId')
+        if isinstance(checked_id, str) and re.fullmatch(r'[0-9a-f]{32}', checked_id):
+            try:
+                lease, members = control_plane.share_diagnostics_context(sample['room'])
+                if lease and lease['shareSessionId'] == checked_id and lease['phase'] == 'live':
+                    share_history.sample(checked_id, sample['participantId'], sample, data)
+            except (OSError, sqlite3.Error):
+                log('共享诊断样本暂时无法保存')
     return sample, True
 
 
@@ -457,7 +474,7 @@ def check_rate_limit(key, limit, window_seconds):
     return True, 0
 
 
-def resolve_authenticated_user(headers):
+def resolve_authenticated_user(headers, *, require_admin=False):
     cookie = (headers.get('Cookie') or '').strip()
     if not cookie:
         return None
@@ -473,7 +490,28 @@ def resolve_authenticated_user(headers):
     user = (data.get('user') or '').strip()
     if not data.get('loggedIn') or not is_valid_username(user):
         return None
+    if require_admin and (user != ADMIN_ACCOUNT or data.get('adminSession') is not True):
+        return None
     return user
+
+
+def observe_share(room_id, expected_lease=None):
+    if not share_history:
+        return
+    try:
+        lease, members = control_plane.share_diagnostics_context(room_id)
+        if lease and (not expected_lease or expected_lease == lease['shareSessionId']):
+            share_history.observe(lease, room_display_name(control_plane.get_room(room_id)), members)
+    except (OSError, sqlite3.Error, ProfileError):
+        log('共享诊断记录暂时无法保存')
+
+
+def finish_share(share_id):
+    if share_history and share_id:
+        try:
+            share_history.finish(share_id)
+        except (OSError, sqlite3.Error):
+            log('共享诊断结束时间暂时无法保存')
 
 
 def build_room_state_session_fingerprint(headers):
@@ -880,7 +918,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             parsed = urlparse(self.path)
-            if parsed.path == '/api/history':
+            if parsed.path.startswith('/api/admin/'):
+                self.handle_admin_get(parsed)
+            elif parsed.path == '/api/history':
                 if not self.enforce_rate_limit('history:get', 120, 60):
                     return
                 username = self.require_authenticated_user()
@@ -894,7 +934,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 username = self.require_authenticated_user()
                 if not username:
                     return
-                self.send_json(200, {'ok': True, **read_profile(PROFILE_DIR, username)})
+                profile = read_profile(PROFILE_DIR, username)
+                profile['isAdmin'] = bool(ADMIN_ENABLED and username == ADMIN_ACCOUNT and
+                                          resolve_authenticated_user(self.headers, require_admin=True))
+                self.send_json(200, {'ok': True, **profile})
             elif parsed.path == '/api/stats':
                 if not self.enforce_rate_limit('stats:get', 120, 60):
                     return
@@ -997,7 +1040,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
 
             request_path = urlparse(self.path).path
-            if request_path == '/api/register':
+            if request_path.startswith('/api/admin/'):
+                self.handle_admin_post(request_path, data)
+            elif request_path == '/api/register':
                 if not self.enforce_rate_limit('register:post', 8, 900):
                     return
                 self.handle_register(data)
@@ -1066,6 +1111,93 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except BrokenPipeError:
                 return
 
+    def require_admin(self, write=False):
+        if not self.enforce_rate_limit('admin:write' if write else 'admin:read', 12 if write else 90, 60):
+            return False
+        if not self.require_authenticated_user():
+            return False
+        if not ADMIN_ENABLED or not resolve_authenticated_user(self.headers, require_admin=True):
+            self.send_json(403, {'ok': False, 'error': '仅管理员可访问'})
+            return False
+        return True
+
+    def handle_admin_get(self, parsed):
+        if not self.require_admin():
+            return
+        params = parse_qs(parsed.query)
+        path = parsed.path
+        if path == '/api/admin/users':
+            query = params.get('q', [''])[0].strip().casefold()[:80]
+            offset = max(0, min(parse_int(params.get('offset', ['0'])[0], 0) or 0, 1000000))
+            users = []
+            for account in sorted(list_users(HTPASSWD_FILE), key=str.casefold):
+                if not is_valid_username(account):
+                    continue
+                profile = read_profile(PROFILE_DIR, account)
+                if query and query not in account.casefold() and query not in profile['displayName'].casefold():
+                    continue
+                users.append({'account': account, 'displayName': profile['displayName'],
+                              'isAdmin': account == ADMIN_ACCOUNT})
+                if len(users) >= offset + 51:
+                    break
+            self.send_json(200, {'ok':True, 'users':users[offset:offset+50],
+                                 'next':offset+50 if len(users)>offset+50 else None})
+            return
+        if not share_history:
+            self.send_json(503, {'ok':False, 'error':'共享诊断存储暂时无法使用'})
+            return
+        if path == '/api/admin/shares':
+            now = time.time()
+            since = max(now - RETENTION_SECONDS, parse_int(params.get('since', [''])[0], 0) or 0)
+            until = min(now, parse_int(params.get('until', [''])[0], int(now)) or int(now)) + 1
+            before = max(0, min(parse_int(params.get('before', ['0'])[0], 0) or 0, 2**63-1))
+            if since > until:
+                self.send_json(400, {'ok':False, 'error':'开始时间晚于结束时间'})
+                return
+            result = share_history.sessions(since, until, params.get('room', [''])[0].strip()[:120], before)
+        elif path == '/api/admin/share':
+            share_id = params.get('id', [''])[0]
+            if not re.fullmatch(r'[0-9a-f]{32}', share_id):
+                self.send_json(400, {'ok':False, 'error':'共享记录编号无效'})
+                return
+            result = share_history.detail(share_id, params.get('viewer', [''])[0][:128])
+            if result is None:
+                self.send_json(404, {'ok':False, 'error':'共享记录不存在或已过期'})
+                return
+        else:
+            self.send_json(404, {'ok':False, 'error':'未知管理操作'})
+            return
+        self.send_json(200, {'ok':True, **result})
+
+    def handle_admin_post(self, path, data):
+        if not self.require_admin(write=True):
+            return
+        if path != '/api/admin/users/password':
+            self.send_json(404, {'ok':False, 'error':'未知管理操作'})
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {'ok':False, 'error':'无效的密码资料'})
+            return
+        account = data.get('account')
+        password = data.get('newPassword')
+        if not isinstance(account, str) or not is_valid_username(account):
+            self.send_json(400, {'ok':False, 'error':'账号无效'})
+            return
+        if account.casefold() == ADMIN_ACCOUNT:
+            self.send_json(403, {'ok':False, 'error':'管理员请在账号管理中修改自己的密码'})
+            return
+        error = new_password_error(password)
+        if not error and data.get('confirmPassword') != password:
+            error = '两次输入的密码不一致'
+        if error:
+            self.send_json(400, {'ok':False, 'error':error})
+            return
+        if set_password(HTPASSWD_FILE, account, password) != PASSWORD_UPDATED:
+            self.send_json(404, {'ok':False, 'error':'账号不存在'})
+            return
+        log('管理员重置账号密码: %s' % account)
+        self.send_json(200, {'ok':True})
+
     def handle_register(self, data):
         if not isinstance(data, dict):
             self.send_json(400, {'ok': False, 'error': '无效的注册资料'})
@@ -1073,8 +1205,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         account = data.get('user')
         username = account.strip() if isinstance(account, str) else ''
         password = data.get('pass')
-        if not is_valid_username(username) or username.lower() == 'guest':
-            self.send_json(400, {'ok': False, 'error': '账号需为2–20位字母、数字、下划线或横线，guest 为保留账号'})
+        if not is_valid_username(username) or username.lower() in ('guest', ADMIN_ACCOUNT):
+            self.send_json(400, {'ok': False, 'error': '账号需为2–20位字母、数字、下划线或横线，guest 和 admin 为保留账号'})
             return
 
         # The original desktop client submits only the account and password.
@@ -1226,8 +1358,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 participant = control_plane.heartbeat_presence(data, username)
                 response = {'ok': True, 'participant': participant}
             else:
+                room_id = normalize_room_id(data.get('room')) if share_history else None
+                previous, _ = control_plane.share_diagnostics_context(room_id) if room_id else (None, [])
                 participant = control_plane.leave_presence(data, username)
+                if previous and previous['participantId'] == participant['participantId']:
+                    finish_share(previous['shareSessionId'])
                 response = {'ok': True, 'participant': participant}
+            if request_path != '/api/presence/leave' and share_history:
+                observe_share(participant['room'])
         except ControlError as error:
             self.send_control_error(error)
             return
@@ -1278,6 +1416,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 lease = control_plane.heartbeat_share(data, username)
             else:
                 lease = control_plane.release_share(data, username)
+            if request_path == '/api/share/release':
+                finish_share(lease.get('shareSessionId'))
+            else:
+                observe_share(lease['room'], lease.get('shareSessionId'))
         except ControlError as error:
             self.send_control_error(error)
             return
@@ -1324,6 +1466,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
+    global share_history
+    if ADMIN_ENABLED:
+        try:
+            share_history = ShareHistory(SHARE_HISTORY_PATH)
+            def clean_history():
+                while True:
+                    try:
+                        share_history.cleanup()
+                    except sqlite3.Error:
+                        log('共享诊断历史暂时无法清理')
+                    time.sleep(3600)
+            threading.Thread(target=clean_history, daemon=True).start()
+        except (OSError, sqlite3.Error):
+            log('共享诊断存储初始化失败')
     server = http.server.ThreadingHTTPServer(('127.0.0.1', LISTEN_PORT), Handler)
     log('服务监听 http://127.0.0.1:%d (注册 + 历史 + 性能日志)' % LISTEN_PORT)
     log('房间状态 TTL: %ds' % ROOM_STATE_TTL)

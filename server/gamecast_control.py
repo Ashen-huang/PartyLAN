@@ -275,6 +275,18 @@ class ControlPlane:
             result.sort(key=lambda item: (item["role"] != "owner", item["name"], item["participantId"]))
             return result
 
+    def share_diagnostics_context(self, room_id):
+        now = self._clock()
+        with self._lock:
+            self._prune_locked(now)
+            lease = self._leases.get(room_id)
+            if not lease:
+                return None, []
+            return self._build_lease(room_id, lease, now), [
+                self._build_participant(room_id, participant, now)
+                for participant in (self._presence.get(room_id) or {}).values()
+            ]
+
     def authorize_quality_report(self, room_id, participant_id, auth_user):
         room_id = self._required_text(room_id, "room_not_found", 400, 120)
         participant_id = self._required_text(
@@ -361,6 +373,8 @@ class ControlPlane:
             ttl = self._clamp_ttl(data.get("ttl"))
             lease = {
                 "lease_id": self._lease_id_factory(),
+                "share_session_id": uuid.uuid4().hex,
+                "live_at": now if phase == "live" else None,
                 "participant_id": participant_id,
                 "client_type": participant["client_type"],
                 "name": participant["name"],
@@ -402,6 +416,8 @@ class ControlPlane:
                 if requested_phase not in SHARE_PHASE_TRANSITIONS.get(current_phase, set()):
                     raise ControlError("share_phase_invalid", 409)
                 lease["phase"] = requested_phase
+                if requested_phase == "live" and lease.get("live_at") is None:
+                    lease["live_at"] = now
             lease["updated_at"] = now
             lease["ttl"] = self._clamp_ttl(data.get("ttl") or lease["ttl"])
             if "sfu" in data and lease.get("media_mode") == "legacy-p2p":
@@ -428,7 +444,7 @@ class ControlPlane:
             room = self._rooms.get(room_id)
             if room:
                 room["updated_at"] = now
-            return {"room": room_id, "leaseId": lease_id, "active": False}
+            return {"room": room_id, "leaseId": lease_id, "shareSessionId": lease["share_session_id"], "active": False}
 
     def set_legacy_room_state(self, data, auth_user, session_fingerprint):
         room_id = self._required_text(data.get("room"), "room_not_found", 400, 120)
@@ -542,6 +558,7 @@ class ControlPlane:
                 "mediaMode": media_mode,
                 "mediaProtocolVersion": MEDIA_PROTOCOL_VERSION if media_mode == "sfu" else 0,
                 "sharePhase": "idle",
+                "shareSessionId": "",
                 "shareOwnerParticipantId": "",
                 "shareOwnerName": "",
                 "shareOrigin": "",
@@ -568,6 +585,7 @@ class ControlPlane:
             "mediaMode": room.get("media_mode") or "legacy-p2p",
             "mediaProtocolVersion": room.get("media_protocol_version", 0),
             "sharePhase": share_phase or "idle",
+            "shareSessionId": lease["share_session_id"] if lease else "",
             "shareOwnerParticipantId": lease.get("participant_id") if lease else "",
             "shareOwnerName": lease.get("name") if lease else "",
             "shareOrigin": lease.get("client_type") if lease else "",
@@ -600,6 +618,8 @@ class ControlPlane:
         return {
             "room": room_id,
             "leaseId": lease["lease_id"],
+            "shareSessionId": lease["share_session_id"],
+            "liveAtUnix": lease["live_at"],
             "participantId": lease["participant_id"],
             "clientType": lease["client_type"],
             "name": lease["name"],

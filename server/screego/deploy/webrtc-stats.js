@@ -780,6 +780,7 @@
       framesDropped: 0,
       framesEncoded: 0,
       jitterMs: 0,
+      fpsMeasured: false, bitrateMeasured: false, lossMeasured: false, jitterMeasured: false,
       qualityLimitationReason: 'none'
     };
     var primaryInbound = selectPrimaryVideoRtp(stats, 'inbound-rtp');
@@ -791,6 +792,10 @@
         result.bytesReceived += number(item.bytesReceived);
         result.framesDecoded += number(item.framesDecoded);
         result.framesDropped += number(item.framesDropped);
+        result.fpsMeasured = Number.isFinite(item.framesDecoded);
+        result.bitrateMeasured = Number.isFinite(item.bytesReceived);
+        result.lossMeasured = Number.isFinite(item.packetsLost) && Number.isFinite(item.packetsReceived);
+        result.jitterMeasured = Number.isFinite(item.jitter);
         result.jitterMs = Math.max(result.jitterMs, number(item.jitter) * 1000);
       }
       if (item.type === 'outbound-rtp' && (item.kind === 'video' || item.mediaType === 'video')) {
@@ -830,6 +835,10 @@
       availableOutgoingBitrate: number(pair.availableOutgoingBitrate),
       rttMs: number(pair.currentRoundTripTime) * 1000,
       jitterMs: currentTotals.jitterMs,
+      fpsMeasured: currentTotals.fpsMeasured && !!previous && previous.fpsMeasured,
+      bitrateMeasured: currentTotals.bitrateMeasured && !!previous && previous.bitrateMeasured,
+      lossMeasured: currentTotals.lossMeasured && !!previous && previous.lossMeasured,
+      jitterMeasured: currentTotals.jitterMeasured,
       qualityLimitationReason: currentTotals.qualityLimitationReason,
       snapshot: snapshot,
       valid: false,
