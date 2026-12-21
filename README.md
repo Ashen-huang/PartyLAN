@@ -2,7 +2,7 @@
 
 `partylan` 是面向浏览器的低延迟屏幕共享与房间协作服务。网页端是当前的主力产品；Windows/Wails 客户端仅保留为兼容接入方式。
 
-**在线体验：[打开 partylan 网页端](https://partylanapp.com/)**
+**在线体验：[打开 partylan 网页端](https://partylanapp.com/)欢迎注册体验也可直接使用体验用账户：user；user。**
 
 当前网页版本：`2026.11.28`。更新记录见 [CHANGELOG.md](CHANGELOG.md)，自行部署与开发说明见 [server/screego/README.md](server/screego/README.md)。
 
@@ -21,7 +21,7 @@
 
 ## 网页端架构
 
-网页并不是通过脚本注入重绘出来的。`server/screego/patches/` 将锁定版本的 Screego React UI 补丁化为 partylan 的登录、房间、成员、共享和设置界面；补丁后的 UI 被编译并嵌入 Screego 二进制。
+`server/screego/patches/` 将锁定版本的 Screego React UI 补丁化为 partylan 的登录、房间、成员、共享和设置界面；补丁后的 UI 被编译并嵌入 Screego 二进制。
 
 `server/screego/deploy/inject.js` 仍用于媒体、SFU、质量自适应和遥测兼容层，不负责注入或替换页面 UI。
 
@@ -50,8 +50,7 @@ Pop-Location
 .\server\screego\verify-build.ps1 -SourceRoot $source
 ```
 
-验证完成后，在同一个工作目录中构建 Screego 二进制与新的不可变镜像标签。不要复用或覆盖正在使用的镜像标签。
-
+验证完成后，在同一个工作目录中构建 Screego 二进制与新的不可变镜像标签。
 ```powershell
 Push-Location $source
 $env:GOOS = 'linux'
@@ -109,22 +108,11 @@ docker compose --env-file /etc/gamecast-sfu/runtime.env up -d --force-recreate v
 | `frontend/`、`app.go` | Windows/Wails 兼容客户端，不是网页端源码 |
 | `scripts/Start-PartyLAN.ps1` | Windows 兼容客户端的历史启动脚本 |
 
-## Windows 兼容客户端
-
-Windows 客户端不再是主开发入口，但仍可按需构建：
-
-```powershell
-.\scripts\Start-PartyLAN.ps1 -Action build
-```
-
-构建产物为 `build/bin/partylan.exe`。历史脚本文件名保留 `PartyLAN`，以避免破坏既有自动化；它们会构建和启动新的 `partylan.exe`。
-
 ## 命名与兼容性
 
-所有用户可见的产品名称统一为小写 `partylan`。`Screego` 是上游和内部实现组件；`GameCast` 仅作为历史 API、模式、环境变量或数据类型名称保留。为避免中断已有部署和本地数据，以下内部标识不会因品牌调整而改名：
+所有用户可见的产品名称统一为小写 `partylan`。`Screego` 是上游和内部实现组件；`GameCast` 仅作为历史 API、模式、环境变量或数据类型名称保留。
 
 - Go 模块路径 `PartyLAN`
 - `PARTYLAN_*`、`SCREEGO_*`、`GAMECAST_*` 环境变量
 - 已发布的历史脚本名、存储目录和兼容接口
 
-不要将密码、令牌、`runtime.env`、TLS 私钥或生产用户数据提交到仓库。
